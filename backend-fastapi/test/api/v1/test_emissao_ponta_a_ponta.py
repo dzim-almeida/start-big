@@ -596,7 +596,7 @@ def test_nota_de_teste_mostra_o_cnpj_ficticio_enviado(client, db_session, header
 
 
 # =========================
-# Nota repetida (franquia fiscal da plataforma; docs/nfse-fase2-plano.md, G2)
+# Nota repetida (trava da plataforma; docs/nfse-fase2-plano.md, G2)
 # =========================
 
 NOTA_REPETIDA = {

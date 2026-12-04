@@ -10,7 +10,6 @@ import { ref } from 'vue';
 import { FilePlus, FolderArchive, Send, Settings } from 'lucide-vue-next';
 
 import PageReview from '@/shared/components/layout/PageReview/PageReview.vue';
-import FranquiaFiscalCard from '../components/shared/FranquiaFiscalCard.vue';
 import BaseButton from '@/shared/components/ui/BaseButton/BaseButton.vue';
 
 import NfseDocumentosTable from '../components/nfse/NfseDocumentosTable.vue';
@@ -60,7 +59,6 @@ const { data: resumo, isLoading: isResumoLoading } = useNfseResumoQuery();
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <FranquiaFiscalCard />
         <NfseSaudeCard />
       </div>
     </div>

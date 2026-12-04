@@ -132,7 +132,7 @@ def _arquivar_xml(doc: DocumentoFiscal, client) -> Optional[str]:
     return xml
 
 
-# 409 da plataforma (franquia fiscal, 28/10/2026): a mesma nota, com outra ref,
+# 409 da plataforma (trava de nota repetida, 28/10/2026): a mesma nota, com outra ref,
 # foi autorizada há menos de 1 h. Nada foi transmitido.
 CODIGO_NOTA_REPETIDA = "NOTA_DUPLICADA_SUSPEITA"
 

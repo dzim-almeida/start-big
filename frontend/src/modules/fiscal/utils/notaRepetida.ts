@@ -1,5 +1,5 @@
 /**
- * @fileoverview A "nota repetida" da franquia fiscal (409 NOTA_DUPLICADA_SUSPEITA):
+ * @fileoverview A "nota repetida" da plataforma (409 NOTA_DUPLICADA_SUSPEITA):
  * a plataforma não emitiu porque a mesma nota, com outra ref, foi autorizada há
  * menos de 1 hora. Nada saiu para a SEFAZ e nenhum número foi gasto; o operador
  * decide e, se for mesmo outra venda, reenvia com a confirmação.

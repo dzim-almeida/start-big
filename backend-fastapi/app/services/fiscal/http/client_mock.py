@@ -209,14 +209,6 @@ class FiscalClientMock:
             "valido_ate": None,
         }
 
-    def consultar_franquia(self) -> dict:
-        """No mock a franquia está sempre folgada."""
-        return {
-            "competencia": "2026-11", "vigente": True, "franquia": 70, "emitidas": 0,
-            "restantesNaFranquia": 70, "excedentes": 0, "precoExcedente": 1,
-            "valorExcedente": 0, "formaCobranca": "CARTAO", "limite": 300, "restantes": 300,
-        }
-
     def consultar_municipio_nfse(self) -> dict:
         """No mock a NFS-e sai pela Nacional, sem exigência de cidade."""
         return {"rota": "NACIONAL", "municipio": None}

@@ -66,8 +66,6 @@ export const fiscalKeys = {
   nfseRota: () => ['fiscal', 'nfse', 'rota'] as const,
   /** Configuração da NFS-e (G3) — muda só quando o lojista salva. */
   nfseConfiguracao: () => ['fiscal', 'nfse', 'configuracao'] as const,
-  /** Franquia fiscal do mês — muda a cada nota de produção (G1). */
-  franquia: () => ['fiscal', 'franquia'] as const,
 };
 
 /**
