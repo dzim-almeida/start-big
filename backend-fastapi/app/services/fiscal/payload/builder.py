@@ -189,7 +189,7 @@ def montar_payload_nfce(
         "numero": numero,
         "serie": fiscal_settings.serie_nfce,
         "emitente": _montar_emitente(empresa, endereco_empresa, fiscal_settings),
-        "items": _montar_itens(venda, simples, resultado_calculo, fiscais),
+        "items": _montar_itens(venda, simples, resultado_calculo, fiscais, crt=crt),
         "formas_pagamento": formas_pagamento,
         "valor_troco": valor_troco,
         "totais": totais,
@@ -299,7 +299,7 @@ def montar_payload_nfe(
         # --- Destinatário (objeto aninhado) ---
         "destinatario": destinatario,
         # --- Itens ---
-        "items": _montar_itens(venda, simples, resultado_calculo, fiscais),
+        "items": _montar_itens(venda, simples, resultado_calculo, fiscais, crt=crt),
         # --- Pagamentos ---
         "formas_pagamento": formas_pagamento,
         "valor_troco": valor_troco,

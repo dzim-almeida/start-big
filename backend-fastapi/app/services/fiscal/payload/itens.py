@@ -12,7 +12,32 @@ from typing import Optional
 from app.db.models.venda import Venda
 from app.services.fiscal.emissoes.embalagem_nota import campos_da_embalagem, conferir_valores_do_item
 from app.services.fiscal.tax_engine.types import ResultadoCalculo
+from app.services.fiscal.helpers import CRT_REGIME_NORMAL
 from app.services.fiscal.payload.comum import _centavos_para_reais, SEM_GTIN, _sanitizar_ncm, _gtin_valido, _codigo_barras_para_sefaz
+
+
+def _campos_ibs_cbs(fiscal, crt: Optional[int]) -> dict:
+    """
+    CST e cClassTrib do IBS/CBS (Reforma Tributária) — só Regime Normal (CRT 3).
+
+    Contrato do NotaBig (docs/api/v1.md, "IBS e CBS"): o CRT 3 manda os dois em
+    todo item, sempre juntos (sem eles, 422 com a rejeição 1115); CRT 1, 2 e 4
+    NÃO mandam (422). Os valores (base, alíquotas) o NotaBig calcula.
+
+    Só sai quando os dois estão no cadastro e no formato certo (3 e 6 dígitos):
+    cadastro vazio ou torto deixa o item como era antes — a Focus aceita a nota
+    sem o grupo em 2026, e a loja do Regime Normal que já emite não para.
+    """
+    if crt != CRT_REGIME_NORMAL or fiscal is None:
+        return {}
+    cst = str(getattr(fiscal, "cst_ibs_cbs", None) or "").strip()
+    classificacao = "".join(ch for ch in str(getattr(fiscal, "c_class_trib", None) or "") if ch.isdigit())
+    if not (len(cst) == 3 and cst.isdigit() and len(classificacao) == 6 and classificacao.isdigit()):
+        return {}
+    return {
+        "ibs_cbs_situacao_tributaria": cst,
+        "ibs_cbs_classificacao_tributaria": classificacao,
+    }
 
 
 def _montar_itens(
@@ -20,8 +45,12 @@ def _montar_itens(
     simples_nacional: bool,
     resultado_calculo: Optional[ResultadoCalculo] = None,
     fiscais: Optional[dict] = None,
+    crt: Optional[int] = None,
 ) -> list[dict]:
     """
+    `crt` só decide o grupo do IBS/CBS (ver `_campos_ibs_cbs`); sem ele, o
+    item sai como sempre saiu.
+
     `fiscais` traz a tributação EFETIVA por produto_id (cascata produto → NCM →
     padrão da loja), resolvida em `emissao.py`, que é quem tem a sessão.
 
@@ -76,6 +105,8 @@ def _montar_itens(
                 item_dict["icms_situacao_tributaria"] = fiscal.csosn
             else:
                 item_dict["icms_situacao_tributaria"] = fiscal.cst_icms
+
+            item_dict.update(_campos_ibs_cbs(fiscal, crt))
 
         # Linha de fardo/caixa: unidade comercial = embalagem, tributável =
         # unidade do produto (plano de embalagens, D8/D9). Linha de unidade
