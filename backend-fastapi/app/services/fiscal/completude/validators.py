@@ -15,6 +15,7 @@ from app.db.crud import fiscal as crud
 from app.services.fiscal.tax_engine.constants import (
     CSOSN_SUPORTADOS,
     CST_ICMS_SUPORTADOS,
+    CST_PIS_COFINS_VALIDOS,
 )
 
 _RE_NCM = re.compile(r"^\d{8}$")
@@ -370,6 +371,15 @@ def conferir_fiscal_do_produto(
                 f"Produto '{nome}' — CST COFINS não preenchido.",
                 produto_id, nome,
             ))
+        # Código fora da tabela oficial: o motor recusa (antes zerava calado).
+        for campo, label in (("cst_pis", "PIS"), ("cst_cofins", "COFINS")):
+            valor = getattr(fiscal, campo, None)
+            if valor and valor not in CST_PIS_COFINS_VALIDOS:
+                pendencias.append(_p(
+                    "item", campo,
+                    f"Produto '{nome}' — CST {label} '{valor}' não existe na tabela oficial.",
+                    produto_id, nome,
+                ))
 
     return pendencias
 
@@ -396,6 +406,39 @@ def verificar_produto_fiscal(
             st_fabricante_ce=st_fabricante_ce,
         )
     )
+
+def verificar_credito_simples(
+    db: Session, produtos, *, crt: int, aliquota_loja,
+) -> list[PendenciaFiscal]:
+    """
+    CSOSN 101/201: MEI barrado e pCredSN obrigatório (nunca a interna da UF).
+
+    Mesma regra que o motor aplica (`derivacao/credito_simples.py`), aqui
+    antes de reservar número, com o nome do produto. Um aviso por produto,
+    mesmo que ele apareça em várias linhas.
+    """
+    from app.services.fiscal.cadastro.tributacao import fiscal_efetivo
+    from app.services.fiscal.derivacao.credito_simples import aliquota_credito_simples
+    from app.services.fiscal.tax_engine.exceptions import FiscalTaxError
+
+    pendencias: list[PendenciaFiscal] = []
+    vistos: set[int] = set()
+    for produto in produtos:
+        if produto is None or produto.id in vistos:
+            continue
+        vistos.add(produto.id)
+        fiscal = fiscal_efetivo(db, produto)
+        if fiscal is None:
+            continue                      # "sem dados fiscais" já é pendência
+        try:
+            aliquota_credito_simples(
+                fiscal.csosn, fiscal.aliquota_icms, aliquota_loja,
+                nome=produto.nome, crt=crt,
+            )
+        except FiscalTaxError as e:
+            pendencias.append(_p("item", e.campo or "csosn", e.mensagem, produto.id, produto.nome))
+    return pendencias
+
 
 def verificar_itens_venda(
     db: Session, venda: Venda, simples_nacional: bool, st_fabricante_ce: bool = False,

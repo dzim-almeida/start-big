@@ -39,6 +39,15 @@ CST_PIS_COFINS_ISENTO = frozenset({"04", "05", "06", "07", "08", "09"})
 # Saída do Simples Nacional: os tributos vão na guia única, não na nota.
 # 49 = Outras Operações de Saída, com base e alíquota zeradas.
 CST_PIS_COFINS_SIMPLES = "49"
+# Tabela oficial de CST de PIS/COFINS. Código fora dela a SEFAZ rejeita; antes
+# o motor o zerava em silêncio e a loja só descobria na rejeição.
+CST_PIS_COFINS_VALIDOS = frozenset(
+    [f"{n:02d}" for n in range(1, 10)]
+    + [str(n) for n in range(49, 57)]
+    + [str(n) for n in range(60, 68)]
+    + [str(n) for n in range(70, 76)]
+    + ["98", "99"]
+)
 
 # --- IPI (comércio/serviços — não calculado) ---
 CST_IPI_NAO_TRIBUTADO = "53"

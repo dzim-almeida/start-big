@@ -203,7 +203,17 @@ def _calcular_csosn(
 
     # CSOSN 101 — Tributada com permissão de crédito (201 = idem, com ST)
     if csosn in CSOSN_COM_CREDITO | CSOSN_SUBSTITUTO_COM_CREDITO:
-        valor_credito = (base * item.aliquota_icms / CEM).quantize(PRECISAO, ROUND_MODE)
+        # pCredSN é a faixa do Simples, NÃO a alíquota do ICMS (que deu crédito
+        # de 18%). O resolver já decidiu; sem ela, não há crédito a calcular.
+        aliquota_credito = item.aliquota_credito_simples
+        if aliquota_credito is None or aliquota_credito <= ZERO:
+            raise CSTNaoSuportadoError(
+                f"CSOSN {csosn} sem alíquota de crédito do Simples (pCredSN). "
+                f"Informe a do contador em Configurações › Emissão Estadual.",
+                campo="aliquota_credito_simples",
+                item=item.numero_item,
+            )
+        valor_credito = (base * aliquota_credito / CEM).quantize(PRECISAO, ROUND_MODE)
         return ResultadoICMS(
             # O grupo ICMSSN101 do XML admite apenas pCredSN e vCredICMSSN —
             # não existe vBC nele. Devolver a base aqui a faria entrar no vBC
@@ -214,7 +224,7 @@ def _calcular_csosn(
             valor=ZERO,
             situacao_tributaria=csosn,
             origem=item.origem_mercadoria,
-            aliquota_credito_simples=item.aliquota_icms,
+            aliquota_credito_simples=aliquota_credito,
             valor_credito_simples=valor_credito,
         )
 

@@ -311,6 +311,8 @@ export interface FiscalConfiguracao {
   limite_consumidor_anonimo?: number;
   /** Fabricante do CE com ICMS-ST recolhido em DAE (Decreto 32.900/2018). */
   nfe_st_fabricante_ce?: boolean;
+  /** pCredSN da loja em centésimos (256 = 2,56%); null = não informado. */
+  nfe_aliquota_credito_simples?: number | null;
 }
 
 /**
@@ -340,6 +342,8 @@ export interface FiscalConfiguracaoUpdate {
   csc_id?: string | null;
   limite_consumidor_anonimo?: number;
   nfe_st_fabricante_ce?: boolean;
+  /** pCredSN da loja em centésimos (256 = 2,56%); null = não informado. */
+  nfe_aliquota_credito_simples?: number | null;
   tipo_certificado?: string;
 }
 

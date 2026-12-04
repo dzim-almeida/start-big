@@ -43,6 +43,7 @@ from app.services.fiscal.emissoes import troca_cfop_nota
 from app.services.fiscal.emissoes.adaptador_marcenaria import REMESSA, SIMPLES_FATURAMENTO, VENDA
 from app.services.fiscal.emissoes.nucleo import _aplicar_resultado, _avisos, _fiscais_efetivos, _obter_fiscal_settings
 from app.services.fiscal.emissoes.snapshot import gravar_snapshot
+from app.services.fiscal.derivacao.credito_simples import aliquota_da_loja
 from app.services.fiscal.helpers import criar_pendencia, obter_crt, regime_apuracao, usa_csosn
 from app.services.fiscal.http import get_fiscal_client
 from app.services.fiscal.payload.builder import montar_payload_nfe
@@ -68,27 +69,6 @@ def _erro(codigo: int, detalhe) -> None:
 
 # Situações em que a própria nota retém ST: a SEFAZ exige o CEST no item.
 _SITUACOES_COM_ST_RETIDA = frozenset({"10", "70", "201", "202"})
-CSOSN_COM_CREDITO = "101"
-
-
-def _pendencia_credito_simples(db: Session, produto) -> Optional[object]:
-    """CSOSN 101 sem alíquota própria: o motor usaria a interna da UF como pCredSN.
-
-    Transferir 20% de crédito em vez da faixa do Simples passa na SEFAZ e vira
-    problema depois. Vale na cascata: pode vir da tributação padrão da loja, que
-    é onde dá para atualizar a faixa de uma vez só.
-    """
-    from app.services.fiscal.cadastro.tributacao import fiscal_efetivo
-
-    fiscal = fiscal_efetivo(db, produto)
-    if fiscal is None or fiscal.csosn != CSOSN_COM_CREDITO or fiscal.aliquota_icms:
-        return None
-    return criar_pendencia(
-        "item", "aliquota_icms",
-        f"Produto '{produto.nome}' tem CSOSN 101: informe a alíquota de crédito do Simples "
-        f"(pCredSN) que o contador passou, no produto ou na tributação padrão da loja.",
-        produto.id, produto.nome,
-    )
 
 
 def _pendencias_cest_da_st(db: Session, adaptado, resultado) -> list:
@@ -234,8 +214,11 @@ def _preparar(db: Session, numero_os: str, empresa_id: int, movel_ids: Optional[
             continue
         if produto.id not in conferidos:
             validators.verificar_produto_fiscal(db, produto, pendencias, simples)
-            if simples and (credito := _pendencia_credito_simples(db, produto)):
-                pendencias.append(credito)
+            if simples:
+                pendencias.extend(validators.verificar_credito_simples(
+                    db, [produto], crt=obter_crt(empresa),
+                    aliquota_loja=aliquota_da_loja(crud.get_fiscal_settings(db, empresa_id)),
+                ))
             conferidos.add(produto.id)
         quantidade = linhas[mid].quantidade if mid in linhas and papel != SIMPLES_FATURAMENTO else float(movel.quantidade)
         moveis.append(MovelParaNota(item_os=item_do_movel(movel), produto=produto, quantidade=quantidade,
@@ -275,6 +258,8 @@ def _preparar(db: Session, numero_os: str, empresa_id: int, movel_ids: Optional[
         itens_entrada, dados_nota = resolver_aliquotas_venda(
             db, adaptado, uf_emitente, simples, regime_apuracao=regime_apuracao(empresa),
             trocar_cfop=trocar_cfop,
+            aliquota_credito_loja=aliquota_da_loja(crud.get_fiscal_settings(db, empresa_id)),
+            crt=obter_crt(empresa),
         )
         resultado_calculo = calcular_impostos(itens_entrada, dados_nota)
     except HTTPException:

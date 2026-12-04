@@ -210,7 +210,8 @@ def test_quem_nao_ligou_recebe_a_mesma_nota_que_antes(db, cfop, csosn, uf, prese
     def payload(com_parametro: bool) -> dict:
         venda = _venda(_pj(), uf=uf, presenca=presenca, cfop=cfop, csosn=csosn)
         kwargs = {"st_fabricante_ce": False} if com_parametro else {}
-        itens, dados = resolver_aliquotas_venda(db, venda, "CE", True, **kwargs)
+        # 101 exige o pCredSN da loja (derivacao/credito_simples.py).
+        itens, dados = resolver_aliquotas_venda(db, venda, "CE", True, aliquota_credito_loja=256, **kwargs)
         return montar_payload_nfe(
             empresa=_empresa(), endereco_empresa=_endereco_empresa(), fiscal_settings=_settings(False),
             venda=venda, nota_fiscal=venda.nota_fiscal, resultado_calculo=calcular_impostos(itens, dados), numero=11,

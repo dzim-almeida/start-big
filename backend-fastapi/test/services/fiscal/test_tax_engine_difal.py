@@ -32,10 +32,18 @@ def test_cenario_b_base_simples_com_fcp():
 
 def test_cenario_c_base_dupla_com_fcp():
     r = calcular_difal(d("1000"), d("12"), d("20.5"), percentual_fcp=d("2"), base_dupla=True)
-    assert r.base_calculo == d("1257.86")
+    # (1000 − 120) / 0,795 = 1106,92; × 20,5% = 226,92; − 120 = 106,92
+    assert r.base_calculo == d("1106.92")
     assert r.icms_interestadual_valor == d("120.00")
-    assert r.valor_difal == d("137.86")
-    assert r.fcp_base_calculo == d("1257.86") and r.fcp_valor == d("25.16")
+    assert r.valor_difal == d("106.92")
+    assert r.fcp_base_calculo == d("1106.92") and r.fcp_valor == d("22.14")
+
+
+def test_base_dupla_tira_o_icms_de_origem_antes_de_por_o_do_destino():
+    """O caso do relatório: R$ 10.000, 12% → 18%. Antes saía R$ 995,12."""
+    r = calcular_difal(d("10000"), d("12"), d("18"), base_dupla=True)
+    assert r.base_calculo == d("10731.71")
+    assert r.valor_difal == d("731.71")
 
 
 def test_cenario_d_interestadual_igual_a_interna_zera_o_difal():
@@ -127,4 +135,4 @@ def test_base_dupla_chega_ao_engine():
         nota(),
     )
     i = resultado.itens[0]
-    assert i.difal_base_calculo == d("1257.86") and i.difal_valor == d("137.86") and i.fcp_valor == d("25.16")
+    assert i.difal_base_calculo == d("1106.92") and i.difal_valor == d("106.92") and i.fcp_valor == d("22.14")

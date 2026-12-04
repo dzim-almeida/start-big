@@ -21,6 +21,7 @@ from app.services.fiscal.payload.builder import montar_payload_nfe
 from app.services.fiscal.tax_engine import calcular_impostos
 from app.services.fiscal.tax_engine.resolver import resolver_aliquotas_venda
 from app.services.fiscal.emissoes.snapshot import gravar_snapshot
+from app.services.fiscal.derivacao.credito_simples import aliquota_da_loja
 from app.services.fiscal.emissoes import troca_cfop_nota
 from app.services.fiscal.emissoes.nucleo import _fiscais_efetivos, _aplicar_resultado, _obter_fiscal_settings, _avisos, recusar_se_nota_repetida
 
@@ -106,6 +107,8 @@ def _preparar_dados_emissao_os(
             db, os_como_venda, uf_emitente, simples,
             regime_apuracao=regime_apuracao(empresa),
             trocar_cfop=trocar_cfop,
+            aliquota_credito_loja=aliquota_da_loja(crud.get_fiscal_settings(db, empresa_id)),
+            crt=obter_crt(empresa),
         )
         resultado_calculo = calcular_impostos(itens_entrada, dados_nota)
     except HTTPException:

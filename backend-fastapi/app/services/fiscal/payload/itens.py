@@ -206,7 +206,10 @@ def _campos_difal(imp) -> dict:
         "icms_aliquota_interna_uf_destino": float(imp.difal_aliquota_interna_destino), # pICMSUFDest
         "icms_aliquota_interestadual": float(imp.difal_aliquota_interestadual),        # pICMSInter
         "icms_valor_uf_destino": float(imp.difal_valor),                               # vICMSUFDest
-        "icms_valor_uf_remetente": float(imp.difal_valor_remetente or 0),              # vICMSUFRemet
+        # vICMSUFRemet é a PARTE DA PARTILHA que ficava com a UF de origem —
+        # 0% desde 2019 (EC 87/2015). Não é o ICMS próprio pela interestadual,
+        # que ia aqui até 12/2026. Com a partilha em 100% para o destino, é zero.
+        "icms_valor_uf_remetente": 0.0,                                                 # vICMSUFRemet
     }
     if imp.fcp_aliquota and imp.fcp_aliquota > 0:
         campos.update({

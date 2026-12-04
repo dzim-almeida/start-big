@@ -10,9 +10,13 @@
 #     FCP   = Base × %FCP
 #
 #   Base dupla (AL, BA, CE, MA, PA, PE, PI, ...) — o imposto "por dentro"
-#     Base'  = Base / (1 − interna destino)
-#     DIFAL  = Base' × interna destino − Base × interestadual
+#     Base'  = (Base − ICMS origem) / (1 − interna destino)
+#     DIFAL  = Base' × interna destino − ICMS origem
 #     FCP    = Base' × %FCP
+#   onde ICMS origem = Base × interestadual. Tirar o ICMS de origem ANTES de
+#   pôr o do destino por dentro é o que a LC 190/2022 manda. Até 12/2026 o
+#   motor dividia a Base cheia e cobrava a mais: em R$ 10.000 (12% → 18%),
+#   R$ 995,12 em vez de R$ 731,71.
 #
 # Função pura: sem banco, sem HTTP, mesmo arredondamento do ICMS.
 # ---------------------------------------------------------------------------
@@ -69,7 +73,7 @@ def calcular_difal(
         fator = CEM - aliquota_interna_destino
         if fator <= ZERO:
             raise ValueError("Alíquota interna do destino ≥ 100% — cálculo por base dupla impossível.")
-        base_difal = _arredondar(base_icms * CEM / fator)
+        base_difal = _arredondar((base_icms - icms_inter) * CEM / fator)
         icms_destino = _arredondar(base_difal * aliquota_interna_destino / CEM)
         difal = _arredondar(icms_destino - icms_inter)
     else:

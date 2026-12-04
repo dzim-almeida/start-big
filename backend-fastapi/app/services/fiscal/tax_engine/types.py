@@ -38,6 +38,10 @@ class ItemEntrada(BaseModel):
 
     # Alíquotas já resolvidas (produto override > UF default)
     aliquota_icms: Decimal = Decimal("0")
+    # pCredSN do CSOSN 101/201, já resolvido (derivacao/credito_simples.py).
+    # Separado de `aliquota_icms` de propósito: era a mesma coisa, e o crédito
+    # saía com 18%. None no 101/201 = o motor recusa.
+    aliquota_credito_simples: Optional[Decimal] = None
     reducao_base_icms: Decimal = Decimal("0")
     codigo_beneficio_fiscal: Optional[str] = None
 
@@ -118,7 +122,9 @@ class ImpostosItem(BaseModel):
     difal_aliquota_interestadual: Optional[Decimal] = None
     difal_aliquota_interna_destino: Optional[Decimal] = None
     difal_valor: Optional[Decimal] = None            # ICMS devido à UF de destino
-    difal_valor_remetente: Optional[Decimal] = None  # ICMS próprio pela interestadual
+    # ICMS próprio pela interestadual (memória de cálculo). NÃO é o
+    # vICMSUFRemet do XML, que é zero desde 2019 — ver payload/itens.py.
+    difal_valor_remetente: Optional[Decimal] = None
     fcp_base_calculo: Optional[Decimal] = None
     fcp_aliquota: Optional[Decimal] = None
     fcp_valor: Optional[Decimal] = None

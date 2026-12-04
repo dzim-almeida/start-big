@@ -256,6 +256,7 @@ class FiscalConfiguracao(BaseModel):
     csc_plataforma: Optional[EnvioPlataforma] = None
     limite_consumidor_anonimo: Optional[int] = 1000000
     nfe_st_fabricante_ce: bool = False
+    nfe_aliquota_credito_simples: Optional[int] = None
 
 
 class DiagnosticoPlataforma(BaseModel):

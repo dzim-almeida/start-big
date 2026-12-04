@@ -131,8 +131,10 @@ def test_csosn_sem_credito_e_st_nao_destacam_icms(csosn):
 
 
 def test_csosn_101_calcula_credito_sem_destacar_imposto():
+    # aliquota_icms 18 de propósito: o crédito NÃO pode sair dela.
     resultado = calcular(
-        item(valor_bruto="100.00", csosn="101", cst_icms=None, aliquota_icms=d("2.75")),
+        item(valor_bruto="100.00", csosn="101", cst_icms=None,
+             aliquota_icms=d("18"), aliquota_credito_simples=d("2.75")),
         simples=True,
     )
 
@@ -145,11 +147,18 @@ def test_csosn_101_calcula_credito_sem_destacar_imposto():
 
 def test_csosn_101_nao_emite_base_de_calculo():
     resultado = calcular(
-        item(valor_bruto="100.00", csosn="101", cst_icms=None, aliquota_icms=d("2.75")),
+        item(valor_bruto="100.00", csosn="101", cst_icms=None, aliquota_credito_simples=d("2.75")),
         simples=True,
     )
 
     assert resultado.base_calculo == ZERO
+
+
+@pytest.mark.parametrize("csosn", ["101"])
+def test_csosn_com_credito_sem_pcredsn_e_recusado_em_vez_de_usar_o_icms(csosn):
+    with pytest.raises(CSTNaoSuportadoError) as exc:
+        calcular(item(csosn=csosn, cst_icms=None, aliquota_icms=d("18")), simples=True)
+    assert exc.value.campo == "aliquota_credito_simples"
 
 
 # =========================

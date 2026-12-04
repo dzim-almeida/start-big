@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.db.models.documento_fiscal import DocumentoFiscal
 from app.db.crud import fiscal as crud
 from app.services.fiscal.completude.core import verificar_completude_venda
+from app.services.fiscal.derivacao.credito_simples import aliquota_da_loja
 from app.services.fiscal.derivacao.st_fabricante_ce import opcao_ligada
 from app.services.fiscal.helpers import obter_crt, regime_apuracao, usa_csosn
 from app.services.fiscal.http import get_fiscal_client
@@ -80,6 +81,8 @@ def _preparar_dados_emissao(
             st_fabricante_ce=(
                 tipo_documento != "nfce" and opcao_ligada(crud.get_fiscal_settings(db, empresa_id))
             ),
+            aliquota_credito_loja=aliquota_da_loja(crud.get_fiscal_settings(db, empresa_id)),
+            crt=obter_crt(empresa),
         )
         resultado_calculo = calcular_impostos(itens_entrada, dados_nota)
     except Exception as e:

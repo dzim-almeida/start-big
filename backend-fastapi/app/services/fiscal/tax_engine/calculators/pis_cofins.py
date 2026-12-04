@@ -12,7 +12,9 @@ from ..constants import (
     ROUND_MODE,
     CST_PIS_COFINS_TRIBUTADO,
     CST_PIS_COFINS_ISENTO,
+    CST_PIS_COFINS_VALIDOS,
 )
+from ..exceptions import CSTNaoSuportadoError
 
 
 ZERO = Decimal("0")
@@ -68,6 +70,16 @@ def calcular_pis_cofins(
     Returns:
         ResultadoPISCOFINS com bases, alíquotas e valores calculados.
     """
+    # Código que nem existe na tabela é cadastro errado: zerar em silêncio
+    # mandava a nota para a rejeição sem dizer qual produto corrigir.
+    for nome, cst in (("PIS", cst_pis), ("COFINS", cst_cofins)):
+        if cst not in CST_PIS_COFINS_VALIDOS:
+            raise CSTNaoSuportadoError(
+                f"CST {nome} '{cst}' não existe na tabela oficial. Corrija o "
+                f"cadastro fiscal do produto.",
+                campo=f"cst_{nome.lower()}",
+            )
+
     base_bruta = (
         valor_bruto + valor_frete + valor_seguro + valor_outras_despesas - valor_desconto
     ).quantize(PRECISAO, ROUND_MODE)
@@ -88,7 +100,7 @@ def calcular_pis_cofins(
         pis_aliquota = ZERO
         pis_valor = ZERO
     else:
-        # CST não reconhecido → zera (não lança erro, mantém campo preenchido)
+        # CST válido sem cálculo próprio (03, 49-99): zera, como sempre.
         pis_base = ZERO
         pis_aliquota = ZERO
         pis_valor = ZERO

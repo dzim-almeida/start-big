@@ -81,7 +81,8 @@ def test_difal_sai_no_item_com_as_chaves_da_focus(venda):
     assert item["icms_base_calculo_uf_destino"] == 1000.0
     assert item["icms_aliquota_interestadual"] == 12.0 and item["icms_aliquota_interna_uf_destino"] == 18.0
     assert item["icms_valor_uf_destino"] == 60.0
-    assert item["icms_valor_uf_remetente"] == 120.0
+    # Partilha 100% destino desde 2019: zero, e não o ICMS interestadual (120).
+    assert item["icms_valor_uf_remetente"] == 0.0
     assert item["fcp_percentual_uf_destino"] == 2.0 and item["fcp_valor_uf_destino"] == 20.0
     assert item["fcp_base_calculo_uf_destino"] == 1000.0
     assert not CHAVES_ST & set(item)

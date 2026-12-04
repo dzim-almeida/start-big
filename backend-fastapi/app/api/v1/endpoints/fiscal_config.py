@@ -103,6 +103,7 @@ def _montar_configuracao(
             fs.limite_consumidor_anonimo if fs else 1000000
         ),
         nfe_st_fabricante_ce=bool(fs and fs.nfe_st_fabricante_ce),
+        nfe_aliquota_credito_simples=fs.nfe_aliquota_credito_simples if fs else None,
     )
 
 

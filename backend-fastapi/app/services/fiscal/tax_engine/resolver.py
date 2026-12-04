@@ -28,6 +28,7 @@ from app.services.fiscal.derivacao.cfop import (
 )
 from app.services.fiscal.derivacao.situacao import derivar_situacao_operacao
 from app.services.fiscal.derivacao.st_fabricante_ce import item_com_st_recolhida
+from app.services.fiscal.derivacao.credito_simples import aliquota_credito_simples
 from app.services.fiscal.derivacao.troca_cfop import (
     TrocaCfopInvalidaError,
     situacao_apos_troca,
@@ -415,6 +416,8 @@ def resolver_aliquotas_venda(
     modelo_documento: int = 55,
     trocar_cfop: Optional[dict[str, str]] = None,
     st_fabricante_ce: bool = False,
+    aliquota_credito_loja: Optional[int] = None,
+    crt: Optional[int] = None,
 ) -> tuple[list[ItemEntrada], DadosNota]:
     """
     Converte uma Venda (ORM) em DTOs puros para o tax_engine.
@@ -438,6 +441,10 @@ def resolver_aliquotas_venda(
             como sempre foi. Ver `derivacao/troca_cfop.py`.
         st_fabricante_ce: opção do fabricante do CE, só na NF-e de venda. Ver
             `derivacao/st_fabricante_ce.py`. False = como sempre foi.
+        aliquota_credito_loja: pCredSN da loja em centésimos
+            (`nfe_aliquota_credito_simples`). Só pesa no CSOSN 101/201 de
+            produto sem alíquota própria. Ver `derivacao/credito_simples.py`.
+        crt: regime da empresa; o MEI (4) não transfere crédito.
 
     Returns:
         Tupla (itens_entrada, dados_nota) pronta para calcular_impostos().
@@ -574,6 +581,16 @@ def resolver_aliquotas_venda(
         if cfop_item:
             cfops_da_nota.add(cfop_sugerido or cfop_item)
 
+        credito_simples = (
+            aliquota_credito_simples(
+                csosn_item,
+                fiscal.aliquota_icms if fiscal else None,
+                aliquota_credito_loja,
+                nome=produto.nome if produto else "?", item=idx, crt=crt,
+            )
+            if simples_nacional else None
+        )
+
         itens_entrada.append(ItemEntrada(
             numero_item=idx,
             produto_id=item_venda.produto_id,
@@ -593,6 +610,7 @@ def resolver_aliquotas_venda(
             cst_icms=cst_icms_item,
             csosn=csosn_item,
             aliquota_icms=aliq_icms,
+            aliquota_credito_simples=credito_simples,
             reducao_base_icms=reducao,
             codigo_beneficio_fiscal=fiscal.codigo_beneficio_fiscal if fiscal else None,
             aliquota_pis=aliq_pis,

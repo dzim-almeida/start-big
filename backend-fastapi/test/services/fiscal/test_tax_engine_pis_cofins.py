@@ -125,3 +125,11 @@ def test_exclusao_nunca_produz_base_negativa():
 
     assert resultado.pis_base == ZERO
     assert resultado.pis_valor == ZERO
+
+
+@pytest.mark.parametrize("cst_pis,cst_cofins", [("1", "01"), ("01", "48"), ("XX", "XX")])
+def test_cst_fora_da_tabela_oficial_e_recusado_em_vez_de_zerar_calado(cst_pis, cst_cofins):
+    from app.services.fiscal.tax_engine.exceptions import CSTNaoSuportadoError
+
+    with pytest.raises(CSTNaoSuportadoError, match="tabela oficial"):
+        calcular(cst_pis=cst_pis, cst_cofins=cst_cofins)

@@ -6,6 +6,8 @@ from app.schemas.fiscal.verificacao import ResultadoVerificacaoFiscal
 from app.db.crud import fiscal as crud
 
 from app.services.fiscal.completude import validators as validators
+from app.core.enum import OrdemServicoItemTipo, OrdemServicoItemAprovacao
+from app.services.fiscal.derivacao.credito_simples import aliquota_da_loja
 from app.services.fiscal.derivacao.st_fabricante_ce import opcao_ligada
 from app.services.fiscal.helpers import obter_crt, usa_csosn, criar_pendencia as _p
 from app.services.fiscal.tax_engine.resolver import eh_operacao_interestadual
@@ -28,7 +30,8 @@ def verificar_completude_venda(
         raise HTTPException(status_code=404, detail="Venda não encontrada.")
 
     empresa = crud.get_empresa(db, empresa_id)
-    simples = usa_csosn(obter_crt(empresa))
+    crt = obter_crt(empresa)
+    simples = usa_csosn(crt)
     st_fabricante_ce = tipo_documento == "nfe" and opcao_ligada(crud.get_fiscal_settings(db, empresa_id))
 
     pendencias = []
@@ -44,6 +47,11 @@ def verificar_completude_venda(
                 pendencias.extend(validators.verificar_ie_destinatario_interestadual(venda.cliente))
 
     pendencias.extend(validators.verificar_itens_venda(db, venda, simples, st_fabricante_ce=st_fabricante_ce))
+    if simples:
+        pendencias.extend(validators.verificar_credito_simples(
+            db, [i.produto for i in venda.itens if i.produto_id],
+            crt=crt, aliquota_loja=aliquota_da_loja(crud.get_fiscal_settings(db, empresa_id)),
+        ))
     pendencias.extend(validators.verificar_pagamentos(venda.pagamentos))
 
     return ResultadoVerificacaoFiscal(completo=len(pendencias) == 0, pendencias=pendencias)
@@ -63,7 +71,8 @@ def verificar_completude_os(db: Session, numero_os: str, empresa_id: int, tipo_d
         raise HTTPException(status_code=404, detail="Ordem de Serviço não encontrada.")
 
     empresa = crud.get_empresa(db, empresa_id)
-    simples = usa_csosn(obter_crt(empresa))
+    crt = obter_crt(empresa)
+    simples = usa_csosn(crt)
 
     nota = os_obj.nota_fiscal
     emitir_nfe = nota.emitir_nfe if nota and nota.emitir_nfe is not None else True
@@ -82,6 +91,14 @@ def verificar_completude_os(db: Session, numero_os: str, empresa_id: int, tipo_d
 
     if tipo_documento in ("nfe", "ambos") and emitir_nfe:
         pendencias.extend(validators.verificar_itens_os_nfe(db, os_obj, simples))
+        if simples:
+            pendencias.extend(validators.verificar_credito_simples(
+                db,
+                [i.produtos for i in os_obj.itens
+                 if i.tipo == OrdemServicoItemTipo.PRODUTO and i.produto_id
+                 and i.status_aprovacao != OrdemServicoItemAprovacao.REPROVADO],
+                crt=crt, aliquota_loja=aliquota_da_loja(crud.get_fiscal_settings(db, empresa_id)),
+            ))
     if tipo_documento in ("nfse", "ambos") and emitir_nfse:
         pendencias.extend(validators.verificar_itens_os_nfse(db, os_obj))
 

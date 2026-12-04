@@ -73,6 +73,12 @@ class FiscalSettingsUpdate(BaseModel):
     nfe_st_fabricante_ce: Optional[bool] = Field(
         None, description="Fabricante do CE com ICMS-ST recolhido em DAE (Decreto 32.900/2018)",
     )
+    # Teto de 500 (5%): a faixa mais alta do Simples com ICMS dá ~3,95%.
+    # Acima disso é a alíquota do ICMS digitada no lugar errado.
+    nfe_aliquota_credito_simples: Optional[int] = Field(
+        None, ge=0, le=500,
+        description="pCredSN da loja (CSOSN 101/201) em centésimos de ponto: 256 = 2,56%",
+    )
     rps_serie: Optional[str] = Field(None, max_length=10)
     rps_ultimo_numero: Optional[int] = Field(None, ge=0)
     prefeitura_login: Optional[str] = Field(None, max_length=50)

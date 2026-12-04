@@ -269,7 +269,7 @@ def test_csosn_101_sem_aliquota_de_credito_nao_emite(api, obra, ligado, platafor
     r = api.client.post(_url(obra, "/preview"), json={"movel_ids": ids}, headers=api.header)
 
     assert r.status_code == 422, r.text
-    assert "aliquota_icms" in {p["campo"] for p in r.json()["detail"]["pendencias"]}
+    assert "aliquota_credito_simples" in {p["campo"] for p in r.json()["detail"]["pendencias"]}
 
 
 def test_csosn_101_leva_a_aliquota_da_faixa_como_credito(api, obra, ligado, plataforma, db_session):

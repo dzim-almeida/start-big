@@ -111,6 +111,18 @@ class EmpresaFiscalSettings(Base):
         doc="Item 5401/6401 + CSOSN 500 sai sem valor de ST na nota; o imposto vai em DAE",
     )
 
+    # pCredSN da loja (CSOSN 101/201): o percentual de ICMS da faixa do Simples
+    # que o comprador pode creditar — informado pelo contador, muda com a
+    # faixa de faturamento. NÃO é a alíquota do ICMS do produto (18%): usar
+    # aquela transferia crédito que não existe. O produto pode ter o seu (campo
+    # `aliquota_icms` na tributação dele); sem nenhum dos dois a nota é
+    # barrada. Ver `services/fiscal/derivacao/credito_simples.py`.
+    nfe_aliquota_credito_simples: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        nullable=True,
+        doc="Alíquota de crédito do Simples (pCredSN) em centésimos de ponto: 256 = 2,56%",
+    )
+
     # --- CSC (Código de Segurança do Contribuinte - NFCe) ---
     csc_token: Mapped[Optional[str]] = mapped_column(
         String(300),

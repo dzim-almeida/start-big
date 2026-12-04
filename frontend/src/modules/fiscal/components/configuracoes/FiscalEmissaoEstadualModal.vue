@@ -26,6 +26,19 @@ const ultimoNumeroNfce = ref<number | string>(0);
 const cscId = ref('');
 const cscToken = ref('');
 const stFabricanteCe = ref(false);
+/** pCredSN da loja em % ("2,56"); o banco guarda centésimos (256). Vazio = não informado. */
+const creditoSimples = ref('');
+
+/** Teto: a faixa mais alta do Simples com ICMS dá ~3,95%. Acima é o ICMS no lugar errado. */
+const TETO_CREDITO_SIMPLES = 5;
+
+function creditoParaBanco(texto: string): number | null | 'invalido' {
+  const limpo = texto.trim().replace('%', '').replace(',', '.');
+  if (!limpo) return null;
+  const valor = Number(limpo);
+  if (!Number.isFinite(valor) || valor < 0 || valor > TETO_CREDITO_SIMPLES) return 'invalido';
+  return Math.round(valor * 100);
+}
 
 const error = ref('');
 const success = ref(false);
@@ -67,6 +80,8 @@ watch(
       cscId.value = props.configuracao.csc_id ?? '';
       cscToken.value = props.configuracao.csc_token ?? '';
       stFabricanteCe.value = props.configuracao.nfe_st_fabricante_ce ?? false;
+      const credito = props.configuracao.nfe_aliquota_credito_simples;
+      creditoSimples.value = credito ? (credito / 100).toFixed(2).replace('.', ',') : '';
       error.value = '';
       success.value = false;
       cscPlataforma.value = null;
@@ -109,6 +124,14 @@ async function handleSave() {
     }
   }
 
+  const credito = creditoParaBanco(creditoSimples.value);
+  if (credito === 'invalido') {
+    error.value =
+      `A alíquota de crédito do Simples fica entre 0 e ${TETO_CREDITO_SIMPLES}% (normalmente de 1% a 4%). ` +
+      'Não é a alíquota do ICMS do produto: confira com o contador.';
+    return;
+  }
+
   try {
     const salvo = await salvarConfig({
       serie_nfe: Number(serieNfe.value) || 1,
@@ -118,6 +141,7 @@ async function handleSave() {
       csc_id: cscId.value?.trim() || null,
       csc_token: cscToken.value?.trim() || null,
       nfe_st_fabricante_ce: stFabricanteCe.value,
+      nfe_aliquota_credito_simples: credito,
       // Salvar esta tela É a confirmação formal da sequência (trava da
       // Rejeição 204). Vai explícito porque a empresa nova mantém série 1 /
       // número 0 -- sem alterar nada, o backend não teria como saber.
@@ -326,6 +350,22 @@ async function handleSave() {
             placeholder="Ex: 0"
             :disabled="isPending || success"
           />
+        </div>
+
+        <!-- pCredSN: ver derivacao/credito_simples.py no backend -->
+        <div class="pt-3 border-t border-zinc-100 grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+          <BaseInput
+            v-model="creditoSimples"
+            data-testid="campo-credito-simples"
+            label="Alíquota de crédito do Simples (%)"
+            placeholder="Ex: 2,56"
+            :disabled="isPending || success"
+          />
+          <p class="text-xs text-zinc-500 leading-relaxed sm:pt-6">
+            Só para produto com <strong>CSOSN 101 ou 201</strong>. É o percentual da sua faixa do
+            Simples que o contador informa (normalmente de 1% a 4%), <strong>não</strong> o ICMS do
+            produto. Produto com alíquota própria usa a dele. Sem nenhuma, a nota não sai.
+          </p>
         </div>
       </div>
 
