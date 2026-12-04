@@ -316,6 +316,25 @@ def test_lista_as_nfse_com_o_codigo_de_verificacao(client, loja, servico, db_ses
     assert nota["tomador"] == "Maria Souza"
 
 
+@pytest.mark.parametrize("termo,acha", [
+    ("maria", True),             # tomador, sem maiuscula
+    ("souza maria", True),       # palavras fora de ordem
+    ("111.444.777-35", True),    # CPF com pontuacao
+    ("74798", True),             # numero da nota
+    ("abc123", True),            # codigo de verificacao
+    ("Fulano", False),
+])
+def test_busca_da_lista_de_nfse(client, loja, servico, db_session, plataforma, termo, acha):
+    """A aba NFS-e nao tinha busca: nota fora das 100 ultimas sumia da tela."""
+    numero = _criar_os(client, loja, db_session, [_item_servico(servico)])
+    client.post(f"{NFSE}/os/{numero}/emitir", headers=loja)
+
+    r = client.get(f"{NFSE}/documentos", params={"buscar": termo}, headers=loja)
+
+    assert r.status_code == 200, r.text
+    assert [n["numero_os"] for n in r.json()] == ([numero] if acha else [])
+
+
 # =========================
 # Franquia fiscal da plataforma (28/10/2026): nota repetida e recusas com codigo
 # =========================

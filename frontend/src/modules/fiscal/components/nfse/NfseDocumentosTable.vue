@@ -8,9 +8,11 @@
  */
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { refDebounced } from '@vueuse/core';
 import { AlertCircle, Ban, ExternalLink, FileText, RefreshCw } from 'lucide-vue-next';
 
 import BaseTableContainer from '@/shared/components/commons/BaseTableContainer/BaseTableContainer.vue';
+import BaseSearchInput from '@/shared/components/ui/BaseSearchInput/BaseSearchInput.vue';
 import { formatCurrency } from '@/shared/utils/finance';
 import { formatDataHora } from '@/shared/utils/date.utils';
 
@@ -32,7 +34,10 @@ const GRUPOS_DO_CARD: Partial<Record<DocumentoFiscalStatus, string[]>> = {
   CANCELADA: ['CANCELADA', 'DENEGADA'],
 };
 
-const { documentos: todos, isLoading, isError } = useNfseDocumentosQuery();
+/** Busca no servidor (o banco todo, não só as 100 da tela): tomador, CPF/CNPJ, nº, OS. */
+const busca = ref('');
+const buscaDebounced = refDebounced(busca, 400);
+const { documentos: todos, isLoading, isError } = useNfseDocumentosQuery(buscaDebounced);
 const documentos = computed(() => {
   if (!props.statusFiltro) return todos.value;
   const aceitos = GRUPOS_DO_CARD[props.statusFiltro] ?? [props.statusFiltro];
@@ -67,9 +72,17 @@ function corDoStatus(status: string) {
     :is-error="isError"
     :is-empty="!documentos.length"
     item-label="nota"
-    empty-title="Nenhuma NFS-e emitida ainda"
-    empty-description="Use “Emitir NFS-e” para a mão de obra de uma OS finalizada."
+    :empty-title="buscaDebounced.trim() ? 'Nenhuma NFS-e encontrada' : 'Nenhuma NFS-e emitida ainda'"
+    :empty-description="buscaDebounced.trim()
+      ? 'Confira o nome, o CPF/CNPJ ou o número digitado.'
+      : 'Use “Emitir NFS-e” para a mão de obra de uma OS finalizada.'"
   >
+    <template #toolbar>
+      <BaseSearchInput
+        v-model="busca"
+        placeholder="Buscar por tomador, CPF/CNPJ, número, OS ou verificação..."
+      />
+    </template>
     <table class="w-full text-left">
       <thead class="bg-zinc-50/80 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
         <tr>

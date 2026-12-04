@@ -313,17 +313,38 @@ def exportar_xml_nfse(
 def listar_nfse(
     user_token: dict = Depends(check_permission(required_permission="servico")),
     limite: int = Query(100, ge=1, le=500),
+    buscar: Optional[str] = Query(None, description="Tomador (nome, CPF/CNPJ), número da nota, OS ou código de verificação"),
     db: Session = Depends(get_db),
 ):
     """A lista da aba NFS-e. O código de verificação vem do espelho na OS
-    (`nfse/espelho.py`), porque `documento_fiscal` não tem coluna para ele."""
+    (`nfse/espelho.py`), porque `documento_fiscal` não tem coluna para ele.
+
+    `buscar` pesquisa no banco inteiro, não nas 100 da tela: sem ele, a nota
+    mais antiga que as 100 últimas não aparecia em lugar nenhum. Mesmo motor
+    da busca de cliente (`core/busca.py`): ignora acento e maiúscula."""
+    from sqlalchemy import String, cast
+    from app.core.busca import filtro_busca
     from app.db.models.documento_fiscal import DocumentoFiscal
     from app.db.models.ordem_servico_nota_fiscal import OrdemServicoNotaFiscal
 
-    linhas = (
+    consulta = (
         db.query(DocumentoFiscal, OrdemServicoNotaFiscal.codigo_verificacao_nfse)
         .outerjoin(OrdemServicoNotaFiscal, OrdemServicoNotaFiscal.os_id == DocumentoFiscal.origem_id)
         .filter(DocumentoFiscal.tipo_documento == "NFSE")
+    )
+    filtro = filtro_busca(buscar, (
+        DocumentoFiscal.destinatario_nome_enviado,
+        DocumentoFiscal.destinatario_documento_enviado,
+        DocumentoFiscal.origem_numero_os,
+        cast(DocumentoFiscal.numero_documento, String),
+        DocumentoFiscal.codigo_verificacao,
+        OrdemServicoNotaFiscal.codigo_verificacao_nfse,
+    ))
+    if filtro is not None:
+        consulta = consulta.filter(filtro)
+
+    linhas = (
+        consulta
         .order_by(DocumentoFiscal.data_criacao.desc(), DocumentoFiscal.id.desc())
         .limit(limite)
         .all()

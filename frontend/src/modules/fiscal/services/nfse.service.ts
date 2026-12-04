@@ -35,8 +35,10 @@ export const nfseService = {
     return data;
   },
 
-  async listarDocumentos(): Promise<NfseDocumento[]> {
+  /** `buscar` pesquisa no banco todo (tomador, CPF/CNPJ, número, OS, verificação). */
+  async listarDocumentos(buscar = ''): Promise<NfseDocumento[]> {
     const { data } = await api.get<NfseDocumento[]>(`${NFSE_ENDPOINT}/documentos`, {
+      params: buscar.trim() ? { buscar: buscar.trim() } : undefined,
       timeout: TIMEOUT_CONSULTA,
     });
     return data;

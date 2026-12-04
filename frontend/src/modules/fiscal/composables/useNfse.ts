@@ -1,4 +1,4 @@
-import { computed } from 'vue';
+import { computed, unref, type MaybeRef } from 'vue';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import type { AxiosError } from 'axios';
 
@@ -18,10 +18,13 @@ import { CODIGO_NOTA_REPETIDA, codigoDoErro } from '../utils/notaRepetida';
  * já consulta em segundo plano (o mesmo polling da NF-e), e sem isto a tela só
  * mostraria a autorização depois de alguém recarregar.
  */
-export function useNfseDocumentosQuery() {
+export function useNfseDocumentosQuery(buscar: MaybeRef<string> = '') {
   const query = useQuery({
-    queryKey: fiscalKeys.nfseDocumentos(),
-    queryFn: () => nfseService.listarDocumentos(),
+    // Debaixo de `nfseDocumentos()`: a invalidação depois de emitir/cancelar
+    // continua alcançando a lista, com ou sem busca.
+    queryKey: computed(() => [...fiscalKeys.nfseDocumentos(), 'lista', unref(buscar).trim()] as const),
+    queryFn: () => nfseService.listarDocumentos(unref(buscar)),
+    placeholderData: keepPreviousData,
     refetchInterval: (q) =>
       (q.state.data ?? []).some((d) => d.status === 'PROCESSANDO') ? 5_000 : false,
   });
