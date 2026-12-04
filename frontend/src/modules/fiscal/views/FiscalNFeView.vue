@@ -87,14 +87,50 @@ const healthTextColor = computed(() => {
 <template>
   <div class="flex flex-col gap-6 flex-1 min-h-0">
 
-    <!-- Page Header (padrão do sistema) -->
-    <div class="flex flex-col flex-wrap sm:flex-row sm:justify-between sm:items-end gap-4">
-      <PageReview
-        title="NF-e"
-        description="Gerencie suas Notas Fiscais Eletrônicas"
-      />
+    <!-- Cabeçalho: título + ações na 1ª linha, indicadores na 2ª.
+         Tudo numa linha só espremia e jogava o "Emitir NF-e" sozinho embaixo. -->
+    <div class="flex flex-col gap-4">
+      <div class="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4">
+        <PageReview
+          title="NF-e"
+          description="Gerencie suas Notas Fiscais Eletrônicas"
+        />
 
-      <div class="flex flex-wrap items-center sm:justify-end gap-2 sm:ml-auto">
+        <div class="flex flex-wrap items-center sm:justify-end gap-2">
+          <BaseButton
+            type="button"
+            variant="ghost"
+            class="text-sm"
+            data-exportar-xml
+            @click="showExportarXmlModal = true"
+          >
+            <FolderArchive :size="16" class="mr-1.5" />
+            XMLs do período
+          </BaseButton>
+          <BaseButton
+            v-if="isHomologacao"
+            type="button"
+            variant="ghost"
+            class="text-sm"
+            @click="showTesteModal = true"
+          >
+            <FlaskConical :size="16" class="mr-1.5" />
+            Emitir Teste
+          </BaseButton>
+          <BaseButton
+            type="button"
+            variant="primary"
+            class="text-sm"
+            @click="showEmitirModal = true"
+          >
+            <Send :size="16" class="mr-1.5" />
+            Emitir NF-e
+          </BaseButton>
+        </div>
+      </div>
+
+      <!-- Indicadores -->
+      <div class="flex flex-wrap items-center gap-2">
         <FranquiaFiscalCard />
         <!-- Saúde Fiscal — card clicável -->
         <div class="relative">
@@ -128,7 +164,7 @@ const healthTextColor = computed(() => {
           <Transition name="popover">
             <div
               v-if="showPendenciasPopover"
-              class="absolute right-0 top-full mt-2 z-50 w-85 max-h-120 overflow-y-auto rounded-2xl shadow-xl border border-zinc-200 bg-white"
+              class="absolute left-0 top-full mt-2 z-50 w-85 max-h-120 overflow-y-auto rounded-2xl shadow-xl border border-zinc-200 bg-white"
             >
               <FiscalPendenciasPanel @abrir-resolucao="handleAbrirResolucao" />
             </div>
@@ -141,36 +177,6 @@ const healthTextColor = computed(() => {
             @click="showPendenciasPopover = false"
           />
         </div>
-
-        <BaseButton
-          type="button"
-          variant="ghost"
-          class="text-sm"
-          data-exportar-xml
-          @click="showExportarXmlModal = true"
-        >
-          <FolderArchive :size="16" class="mr-1.5" />
-          XMLs do período
-        </BaseButton>
-        <BaseButton
-          v-if="isHomologacao"
-          type="button"
-          variant="ghost"
-          class="text-sm"
-          @click="showTesteModal = true"
-        >
-          <FlaskConical :size="16" class="mr-1.5" />
-          Emitir Teste
-        </BaseButton>
-        <BaseButton
-          type="button"
-          variant="primary"
-          class="text-sm"
-          @click="showEmitirModal = true"
-        >
-          <Send :size="16" class="mr-1.5" />
-          Emitir NF-e
-        </BaseButton>
       </div>
     </div>
 

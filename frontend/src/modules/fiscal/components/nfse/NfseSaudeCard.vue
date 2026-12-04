@@ -71,7 +71,7 @@ function abrirServicos() {
     <Transition name="popover">
       <div
         v-if="aberto && saude"
-        class="absolute right-0 top-full mt-2 z-50 w-85 max-h-120 overflow-y-auto rounded-2xl shadow-xl border border-zinc-200 bg-white p-4 space-y-3"
+        class="absolute left-0 top-full mt-2 z-50 w-85 max-h-120 overflow-y-auto rounded-2xl shadow-xl border border-zinc-200 bg-white p-4 space-y-3"
       >
         <p class="text-sm font-semibold text-zinc-800">O que a NFS-e precisa</p>
         <div v-for="item in saude.itens" :key="item.chave" class="flex items-start gap-2">

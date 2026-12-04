@@ -34,12 +34,12 @@ const { data: resumo, isLoading: isResumoLoading } = useNfseResumoQuery();
 
 <template>
   <div class="flex flex-col gap-6 flex-1 min-h-0">
-    <div class="flex flex-col flex-wrap sm:flex-row sm:justify-between sm:items-end gap-4">
+    <!-- Título + ações na 1ª linha, indicadores na 2ª (igual NF-e e NFC-e) -->
+    <div class="flex flex-col gap-4">
+      <div class="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4">
       <PageReview title="NFS-e" description="Notas Fiscais de Serviço" />
 
-      <div class="flex flex-wrap items-center sm:justify-end gap-2 sm:ml-auto">
-        <FranquiaFiscalCard />
-        <NfseSaudeCard />
+      <div class="flex flex-wrap items-center sm:justify-end gap-2">
         <BaseButton type="button" variant="ghost" class="text-sm" @click="showConfiguracaoModal = true">
           <Settings :size="16" class="mr-1.5" />
           Configuração
@@ -56,6 +56,12 @@ const { data: resumo, isLoading: isResumoLoading } = useNfseResumoQuery();
           <Send :size="16" class="mr-1.5" />
           Emitir NFS-e
         </BaseButton>
+      </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <FranquiaFiscalCard />
+        <NfseSaudeCard />
       </div>
     </div>
 
