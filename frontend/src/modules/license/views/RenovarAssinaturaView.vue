@@ -13,7 +13,7 @@
  * tela vira um recado — "avise o responsável" —, que é exatamente o que ele
  * pode fazer.
  */
-import { computed, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -42,14 +42,16 @@ const modalAberto = ref(false);
 const conferindo = ref(false);
 
 /**
- * Ao fechar a cobrança, pergunta ao servidor se a licença voltou.
+ * Pergunta ao servidor se a licença voltou; se voltou, libera o sistema.
  *
- * É o caminho normal de saída daqui: quem pagou fecha o modal e cai direto no
- * sistema. Também cobre quem pagou por fora (transferência, suporte) e só
- * queria conferir — sem precisar reiniciar o programa.
+ * Até 12/2026 só o MASTER saía daqui, e só ao fechar a cobrança. Os terminais
+ * (funcionário, sem botão de pagar) ficavam presos depois de o dono pagar no
+ * servidor: nada nesta tela voltava a perguntar, e a saída era "Sair do
+ * sistema" e logar de novo — o que ninguém adivinhava. Visto num cliente que
+ * renovou e teve todos os caixas parados na cobrança.
  */
-async function aoFecharCobranca() {
-  modalAberto.value = false;
+async function conferirLicenca() {
+  if (conferindo.value) return;
   conferindo.value = true;
 
   try {
@@ -63,6 +65,33 @@ async function aoFecharCobranca() {
     conferindo.value = false;
   }
 }
+
+/** Quem pagou fecha o modal e cai direto no sistema. */
+async function aoFecharCobranca() {
+  modalAberto.value = false;
+  await conferirLicenca();
+}
+
+// Sozinha, para quem pagou em OUTRA máquina. Um minuto: cada conferência vai à
+// nuvem passando pelo servidor, e a loja pode ter vários caixas nesta tela.
+// Com a cobrança aberta não confere — tiraria o dono do meio do pagamento.
+const INTERVALO_CONFERENCIA_MS = 60_000;
+let temporizador: ReturnType<typeof setInterval> | undefined;
+
+function conferirSePuder() {
+  if (!modalAberto.value) void conferirLicenca();
+}
+
+onMounted(() => {
+  temporizador = setInterval(conferirSePuder, INTERVALO_CONFERENCIA_MS);
+  // Voltar para a janela é o momento em que alguém olha a tela de novo.
+  window.addEventListener('focus', conferirSePuder);
+});
+
+onUnmounted(() => {
+  clearInterval(temporizador);
+  window.removeEventListener('focus', conferirSePuder);
+});
 
 function falarComSuporte() {
   openUrl(LINKS.whatsapp);
@@ -111,6 +140,18 @@ function falarComSuporte() {
           </p>
         </div>
       </template>
+
+      <!-- Para todos: quem pagou em outra máquina confere sem sair do sistema. -->
+      <BaseButton
+        variant="secondary"
+        size="md"
+        class="w-full mt-3"
+        data-testid="conferir-licenca"
+        :disabled="conferindo"
+        @click="conferirLicenca"
+      >
+        {{ conferindo ? 'Conferindo…' : 'Já foi renovada? Conferir agora' }}
+      </BaseButton>
 
       <div class="w-full flex gap-2 mt-3">
         <BaseButton variant="ghost" size="md" class="flex-1" @click="falarComSuporte">
