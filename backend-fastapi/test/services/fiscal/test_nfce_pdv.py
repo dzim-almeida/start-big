@@ -120,10 +120,24 @@ def test_cartao_de_debito_tambem_declara():
     assert _montar_pagamentos(venda)[0]["tipo_integracao"] == 2
 
 
-@pytest.mark.parametrize("codigo", ["01", "17", "15", "99"])
+@pytest.mark.parametrize("codigo", ["01", "15", "99"])
 def test_pagamento_sem_maquininha_nao_leva_o_grupo(codigo):
-    """Dinheiro, PIX e boleto não passam por maquininha — o grupo é ruído."""
+    """Dinheiro e boleto não passam por maquininha — o grupo é ruído."""
     venda = _venda_com(_pagamento_cartao(10000, codigo_sefaz=codigo))
+
+    assert "tipo_integracao" not in _montar_pagamentos(venda, 65)[0]
+
+
+def test_pix_na_nfce_leva_o_grupo_nao_integrado():
+    """NT 2025.001, regra 391: sem o grupo a SEFAZ recusava o cupom pago com PIX."""
+    venda = _venda_com(_pagamento_cartao(10000, codigo_sefaz="17", tipo_integracao=None))
+
+    assert _montar_pagamentos(venda, 65)[0]["tipo_integracao"] == 2
+
+
+def test_pix_na_nfe_continua_sem_o_grupo():
+    """Na NF-e o grupo é opcional e a nota com PIX já sai autorizada: não muda."""
+    venda = _venda_com(_pagamento_cartao(10000, codigo_sefaz="17"))
 
     assert "tipo_integracao" not in _montar_pagamentos(venda)[0]
 

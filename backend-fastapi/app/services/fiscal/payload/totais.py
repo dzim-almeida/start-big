@@ -26,17 +26,25 @@ def _totais_interestaduais(t) -> dict:
     return campos
 
 
-# Códigos SEFAZ que representam cartão. Só neles o grupo `card` faz sentido —
-# dizer "não integrado" num pagamento em dinheiro é ruído no XML.
-_CODIGOS_SEFAZ_CARTAO = {"03", "04"}  # 03 = crédito, 04 = débito
+# Códigos SEFAZ que levam o grupo `card` (tpIntegra). Fora deles é ruído no
+# XML — dizer "não integrado" num pagamento em dinheiro não descreve nada.
+_CODIGOS_SEFAZ_CARTAO = {"03", "04"}  # 03 crédito, 04 débito
+
+# PIX (17) leva o grupo SÓ na NFC-e: lá a SEFAZ o exige (NT 2025.001, regra
+# 391) e recusava o cupom pago com PIX. Na NF-e ele é opcional e a nota com
+# PIX já sai autorizada sem ele — não mexer. No PIX por QR da maquininha ou do
+# app do banco o certo é 2 (não integrado), que é o padrão daqui.
+_CODIGOS_SEFAZ_CARTAO_NFCE = _CODIGOS_SEFAZ_CARTAO | {"17"}
+MODELO_NFCE = 65
 
 
 # tpIntegra da SEFAZ: 1 = integrado ao sistema (TEF), 2 = não integrado (POS).
 _TP_INTEGRA = {"TEF": 1, "POS": 2}
 
 
-def _montar_pagamentos(venda: Venda) -> list[dict]:
+def _montar_pagamentos(venda: Venda, modelo: int = 55) -> list[dict]:
     pagamentos = []
+    com_grupo_cartao = _CODIGOS_SEFAZ_CARTAO_NFCE if modelo == MODELO_NFCE else _CODIGOS_SEFAZ_CARTAO
 
     for pag in venda.pagamentos:
         forma = pag.forma_pagamento
@@ -46,7 +54,7 @@ def _montar_pagamentos(venda: Venda) -> list[dict]:
             "valor_pagamento": _centavos_para_reais(pag.valor),  # já retorna float
         }
 
-        if codigo in _CODIGOS_SEFAZ_CARTAO:
+        if codigo in com_grupo_cartao:
             # Sem classificação cadastrada, assume POS (não integrado). É o
             # arranjo da maioria das lojas pequenas, e afirmar integração que
             # não existe descreveria mal a operação num documento fiscal.
@@ -80,7 +88,7 @@ def _validar_fechamento_pagamentos(
 
 
 def _montar_totais_pagamentos(
-    venda: Venda, resultado_calculo: Optional[ResultadoCalculo]
+    venda: Venda, resultado_calculo: Optional[ResultadoCalculo], modelo: int = 55,
 ) -> tuple[dict, list[dict], float]:
     """Totais, formas de pagamento e troco — comuns a NF-e e NFC-e.
 
@@ -118,7 +126,7 @@ def _montar_totais_pagamentos(
     if getattr(venda, "sem_pagamento", False):
         return totais, [{"forma_pagamento": "90", "valor_pagamento": 0.0}], 0.0
 
-    formas_pagamento = _montar_pagamentos(venda)
+    formas_pagamento = _montar_pagamentos(venda, modelo)
     valor_troco = _centavos_para_reais(venda.troco or 0)
 
     _validar_fechamento_pagamentos(formas_pagamento, valor_troco, totais["valor_total"])

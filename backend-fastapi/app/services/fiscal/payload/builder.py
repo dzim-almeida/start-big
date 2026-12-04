@@ -126,7 +126,7 @@ def montar_payload_nfce(
         numero = fiscal_settings.ultimo_numero_nfce + 1
 
     totais, formas_pagamento, valor_troco = _montar_totais_pagamentos(
-        venda, resultado_calculo,
+        venda, resultado_calculo, modelo=65,
     )
 
     # Balcão é o default: cobre a esmagadora maioria das vendas e é o que o
