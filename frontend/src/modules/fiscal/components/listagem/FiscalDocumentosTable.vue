@@ -206,7 +206,7 @@ async function reemitirLote() {
     <template #toolbar>
       <BaseSearchInput
         v-model="busca"
-        placeholder="Buscar por chave, origem ou destinatário..."
+        placeholder="Buscar por cliente, CPF/CNPJ, número, OS ou chave..."
       />
       <BaseFilter
         v-model="statusFilter"

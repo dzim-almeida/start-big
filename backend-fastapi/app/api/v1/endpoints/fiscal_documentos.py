@@ -83,7 +83,7 @@ def listar_documentos(
     status_filtro: Optional[str] = Query(None, alias="status", description="Filtrar por status"),
     tipo: Optional[str] = Query(None, description="Filtrar por tipo (NFE, NFCE, NFSE)"),
     origem: Optional[str] = Query(None, description="Filtrar por origem (VENDA, ORDEM_SERVICO)"),
-    busca: Optional[str] = Query(None, description="Busca por chave de acesso ou número OS"),
+    busca: Optional[str] = Query(None, description="Busca por chave, número da nota, OS ou destinatário (nome, CPF/CNPJ)"),
     data_inicio: Optional[date] = Query(None, description="Data início (YYYY-MM-DD)"),
     data_fim: Optional[date] = Query(None, description="Data fim (YYYY-MM-DD)"),
     pagina: int = Query(1, ge=1, description="Número da página"),

@@ -5,8 +5,10 @@
 
 from typing import Optional, List
 from fastapi import HTTPException, status
-from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy import String, and_, cast, func, or_, select
+from sqlalchemy.orm import Session, with_polymorphic
+from app.core.busca import filtro_busca
+from app.db.crud.cliente.consultas import _campos_busca as _campos_busca_cliente
 
 from app.db.models.documento_fiscal import DocumentoFiscal
 from app.db.models.venda import Venda
@@ -166,6 +168,45 @@ def _hidratar_documento_com_venda(db: Session, doc: DocumentoFiscal) -> Document
     return doc_read
 
 
+def _filtro_busca_documento(busca: str):
+    """
+    Busca da listagem: chave, número da nota, OS e DESTINATÁRIO.
+
+    Até 12/2026 só olhava chave e OS, embora o campo prometesse "destinatário":
+    procurar a nota pelo nome do cliente não achava nada. O nome vem por dois
+    caminhos, os mesmos da hidratação (`_hidratar_documento_com_venda`):
+
+      * `destinatario_*_enviado` — o que foi na nota (documentos desde 11/09/2026);
+      * o cliente da venda de origem — documentos anteriores, que não têm o
+        snapshot. `origem_id` guarda o número da venda ou, nos antigos, o id.
+
+    Mesmo motor da busca de cliente (`core/busca.py`): ignora acento,
+    maiúscula e ordem das palavras, e acha CPF/CNPJ digitado com pontuação.
+    """
+    campos_do_documento = (
+        DocumentoFiscal.chave_acesso,
+        DocumentoFiscal.origem_numero_os,
+        DocumentoFiscal.destinatario_nome_enviado,
+        DocumentoFiscal.destinatario_documento_enviado,
+        cast(DocumentoFiscal.numero_documento, String),
+    )
+    pelo_documento = filtro_busca(busca, campos_do_documento)
+    if pelo_documento is None:
+        return None
+
+    clientes = with_polymorphic(Cliente, [ClientePF, ClientePJ])
+    ids_clientes = select(clientes.id).where(filtro_busca(busca, _campos_busca_cliente(clientes)))
+    vendas_do_cliente = Venda.cliente_id.in_(ids_clientes)
+    pela_venda = and_(
+        DocumentoFiscal.origem_tipo == "VENDA",
+        or_(
+            DocumentoFiscal.origem_id.in_(select(Venda.numero_venda).where(vendas_do_cliente)),
+            DocumentoFiscal.origem_id.in_(select(Venda.id).where(vendas_do_cliente)),
+        ),
+    )
+    return or_(pelo_documento, pela_venda)
+
+
 def listar_documentos(
     db: Session,
     *,
@@ -187,11 +228,9 @@ def listar_documentos(
     if origem:
         query = query.filter(DocumentoFiscal.origem_tipo == origem.upper())
     if busca:
-        termo = f"%{busca}%"
-        query = query.filter(
-            (DocumentoFiscal.chave_acesso.ilike(termo))
-            | (DocumentoFiscal.origem_numero_os.ilike(termo))
-        )
+        filtro = _filtro_busca_documento(busca)
+        if filtro is not None:
+            query = query.filter(filtro)
     if data_inicio:
         query = query.filter(DocumentoFiscal.data_emissao >= data_inicio)
     if data_fim:
