@@ -82,6 +82,11 @@ _ROTULO_PARA_CRT = {
 #
 # O protocolo de autorização é a prova: pelo MOC ele é `tpAmb(1) + cUF(2) +
 # AA(2) + sequencial(10)`. Primeiro dígito 1 = produção, 2 = homologação.
+#
+# ⚠️ 05/12/2026: não é sempre assim. Um cupom de HOMOLOGAÇÃO autorizado pela
+# SVRS (via NotaBig) veio com protocolo começando em 3. Por isso o ambiente que
+# a plataforma devolve na resposta vem primeiro (`_aplicar_resultado`); esta
+# leitura fica só para resposta antiga, sem o campo.
 AMBIENTE_PRODUCAO = 1
 AMBIENTE_HOMOLOGACAO = 2
 

@@ -200,3 +200,40 @@ def test_status_nao_transmitido_nao_tranca_nova_emissao():
     assert STATUS_NAO_TRANSMITIDA not in STATUS_DOCUMENTO_VIVO
     # INDETERMINADA CONTINUA trancando: pode estar autorizada na SEFAZ.
     assert "INDETERMINADA" in STATUS_DOCUMENTO_VIVO
+
+
+# ---------------------------------------------------------------------------
+# Ambiente: o que a plataforma diz vence o palpite local (05/12/2026)
+# ---------------------------------------------------------------------------
+
+def test_ambiente_da_plataforma_vence_o_palpite_local():
+    """Cupom de homologação pelo NotaBig: protocolo começando em 3, que o
+    `ambiente_do_protocolo` não sabe ler. A tela mostrava o palpite local
+    ("Produção") num cupom sem valor fiscal."""
+    doc = _doc("PENDENTE", ambiente_emissao=1)
+
+    _aplicar_resultado(doc, {
+        "status": "autorizado", "protocolo": "323260000294514",
+        "chave_acesso": "23261266544279000182650010000000051603153367",
+        "ambiente": 2,
+    })
+
+    assert doc.status == "AUTORIZADA"
+    assert doc.ambiente_emissao == 2
+
+
+def test_sem_ambiente_na_resposta_o_protocolo_continua_valendo():
+    doc = _doc("PENDENTE", ambiente_emissao=1)
+
+    _aplicar_resultado(doc, {"status": "autorizado", "protocolo": "223260098885860"})
+
+    assert doc.ambiente_emissao == 2
+
+
+def test_reconsulta_de_nota_ja_autorizada_nao_troca_o_ambiente():
+    """Na reconsulta, o ambiente da plataforma é o ATUAL da loja, não o da nota."""
+    doc = _doc("AUTORIZADA", ambiente_emissao=2, protocolo_autorizacao="323260000294514")
+
+    _aplicar_resultado(doc, {"status": "autorizado", "protocolo": "323260000294514", "ambiente": 1})
+
+    assert doc.ambiente_emissao == 2

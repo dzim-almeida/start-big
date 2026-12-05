@@ -65,6 +65,10 @@ class EmissaoResultado(TypedDict):
     # NotRequired: só a consulta o preenche, e só quando a plataforma o manda.
     codigo: NotRequired[Optional[str]]
 
+    # Ambiente em que a PLATAFORMA mandou a nota (1 produção, 2 homologação).
+    # É ela quem escolhe o tpAmb, por loja; o ERP só lia um palpite local.
+    ambiente: NotRequired[Optional[int]]
+
     # --- Só na NFC-e (modelo 65) ---
     # NotRequired porque a NF-e não devolve nenhum dos três, e exigi-los
     # quebraria todo `_parse_response` que já existe.

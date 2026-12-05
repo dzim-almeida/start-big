@@ -213,13 +213,25 @@ def _aplicar_resultado(doc: DocumentoFiscal, resultado: EmissaoResultado, client
         # — falha de comunicação vira INDETERMINADA, nunca REJEITADA.
         doc.status = "REJEITADA"
 
+    # Antes de sobrescrever: o documento já tinha sido autorizado antes?
+    ja_tinha_protocolo = bool(doc.protocolo_autorizacao)
     doc.chave_acesso = resultado.get("chave_acesso")
     doc.protocolo_autorizacao = resultado.get("protocolo")
     # O ambiente gravado na criação era o palpite local. O protocolo diz o que
     # a SEFAZ fez de verdade — e é ele que o cupom, o drawer e o diagnóstico
     # passam a ler. Sem protocolo (rejeitada, processando) o palpite fica, e a
     # tela o trata como "não confirmado".
-    ambiente_real = ambiente_do_protocolo(doc.protocolo_autorizacao)
+    #
+    # 05/12/2026: o ambiente que a PLATAFORMA devolve vem primeiro. O protocolo
+    # não é prova: o NotaBig, pela SVRS, autorizou um cupom de homologação com
+    # protocolo começando em 3, o protocolo não disse nada, e o palpite local
+    # ("Produção") ficou na tela de um cupom sem valor fiscal.
+    #
+    # Só vale na resposta que traz a autorização (a emissão, ou a consulta que
+    # tira a nota de "processando"): numa reconsulta de nota antiga, o ambiente
+    # da plataforma é o ATUAL da loja, que pode ter mudado depois da nota.
+    ambiente_da_plataforma = None if ja_tinha_protocolo else resultado.get("ambiente")
+    ambiente_real = ambiente_da_plataforma or ambiente_do_protocolo(doc.protocolo_autorizacao)
     if ambiente_real is not None:
         doc.ambiente_emissao = ambiente_real
     doc.url_pdf = resultado.get("url_pdf")

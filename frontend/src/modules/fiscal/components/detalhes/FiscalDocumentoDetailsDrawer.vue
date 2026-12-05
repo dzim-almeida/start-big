@@ -497,7 +497,7 @@ function formatarData(iso?: string | null): string {
                   </div>
                   <div>
                     <div class="flex items-center gap-2.5">
-                      <h2 class="text-lg font-bold text-zinc-900">Detalhes da NF-e</h2>
+                      <h2 class="text-lg font-bold text-zinc-900">Detalhes da {{ rotuloDocumento }}</h2>
                       <span
                         v-if="documento"
                         :class="[

@@ -257,7 +257,19 @@ class FiscalClientStartBig:
             # Código estável da recusa da plataforma (FRANQUIA_ESGOTADA,
             # NOTA_DUPLICADA_SUSPEITA...). Ver docs/integracao-erp-local.md, 13.5.
             "codigo": response_data.get("codigo"),
+            # Ambiente em que a plataforma mandou a nota. Vale mais que o
+            # protocolo: o 1º dígito dele não é o tpAmb (o NotaBig, pela SVRS,
+            # devolve protocolo começando com 3 em homologação).
+            "ambiente": self._ambiente(response_data.get("ambiente")),
         }
+
+    @staticmethod
+    def _ambiente(valor) -> Optional[int]:
+        try:
+            numero = int(valor)
+        except (TypeError, ValueError):
+            return None
+        return numero if numero in (1, 2) else None
 
     def _recusa_local(self, resposta, operacao: str = "emissao") -> EmissaoResultado:
         """Recusa que aconteceu ANTES de a nota chegar na SEFAZ.
