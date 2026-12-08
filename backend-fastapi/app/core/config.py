@@ -178,5 +178,11 @@ class Settings(BaseSettings):
     # Fiscal: com o mock ligado da para exercitar a emissao sem API real.
     FISCAL_MOCK_ENABLED: bool = False
 
+    # URL base da API da plataforma StartBig (o ERP chama /erp/* e /licenca/* aqui).
+    # O padrao e a producao. Para apontar o ERP para outro servidor (ex.: um
+    # ambiente de teste na Render), defina a variavel de ambiente API_PLATAFORMA_URL
+    # -- sem mexer no codigo.
+    API_PLATAFORMA_URL: str = "https://api.startbig.com.br"
+
 # Instância única (Singleton)
 settings = Settings()

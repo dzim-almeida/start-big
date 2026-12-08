@@ -18,6 +18,8 @@ from app.db.models.terminal_conectado import TerminalConectado
 from app.db.crud.configuracao import licenca as licenca_crud
 from app.db.crud.terminal import conectados as terminal_crud
 from app.core.hwid import obter_hwid
+# Cabecalhos com X-ERP-Versao e checagem do 426 (ver services/plataforma_api.py).
+from app.services.plataforma_api import cabecalhos_da_api, checar_426
 from app.services.licenca.constantes import API_HEARTBEAT_URL, API_VALIDAR_URL, HEARTBEAT_TIMEOUT
 from app.services.licenca.cripto import decriptar_valor
 from app.services.licenca.recusa import _limpar_bloqueio
@@ -45,7 +47,9 @@ async def _enviar_heartbeat_terminal(
         response = await client.post(
             API_HEARTBEAT_URL,
             json=payload.model_dump(),
+            headers=cabecalhos_da_api(),
         )
+        checar_426(response)
         return terminal, response.status_code, response.text
     except httpx.RequestError as error:
         print(f"[licenca] Heartbeat falhou para {terminal.hwid[:8]}... — {type(error).__name__}: {error}")
@@ -170,7 +174,10 @@ async def renovar_licenca_background(db: Session) -> None:
             response = await client.post(
                 API_VALIDAR_URL,
                 json=payload.model_dump(),
+                headers=cabecalhos_da_api(),
             )
+
+        checar_426(response)
 
         if response.status_code == 201:
             dados = response.json()

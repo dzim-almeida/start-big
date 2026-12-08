@@ -6,6 +6,8 @@
 import json
 import logging
 import httpx
+# URL base configuravel, cabecalhos com X-ERP-Versao e checagem do 426.
+from app.services.plataforma_api import URL_BASE_PLATAFORMA, ErpDesatualizado, cabecalhos_da_api, checar_426
 from typing import Optional
 
 from .client import (
@@ -44,6 +46,8 @@ def _registrar_payload(rotulo: str, ref: str, body: dict) -> None:
             "[FISCAL] payload %s ref=%s: %s",
             rotulo, ref, json.dumps(body, ensure_ascii=False, default=str),
         )
+    except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+        raise
     except Exception:  # nunca derrubar uma emissão por causa do log
         logger.info("[FISCAL] payload %s ref=%s: <não serializável>", rotulo, ref)
 
@@ -106,6 +110,8 @@ def _resposta_para_log(response) -> str:
     """Corpo da resposta pronto para log — ofuscado quando for JSON."""
     try:
         return str(_ofuscar(response.json()))[:600]
+    except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+        raise
     except Exception:
         return f"<corpo nao-JSON, {len(response.content or b'')} bytes>"
 
@@ -114,6 +120,8 @@ def _codigo_do_corpo(response) -> Optional[str]:
     """`codigo` que a plataforma põe no corpo do erro (no topo ou em `message`)."""
     try:
         corpo = response.json() or {}
+    except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+        raise
     except Exception:
         return None
     if not isinstance(corpo, dict):
@@ -159,10 +167,13 @@ class FiscalClientStartBig:
     def __init__(self, ambiente: int = 1, token: str = ""):
         self.ambiente = ambiente
         self.token = token
-        self.base_url = "https://api.startbig.com.br"
+        # URL base configuravel (variavel de ambiente API_PLATAFORMA_URL).
+        self.base_url = URL_BASE_PLATAFORMA
 
+        # Cabecalhos de toda chamada: X-ERP-Versao + Authorization (token da licenca),
+        # e Content-Type em JSON.
         self.headers = {
-            "Authorization": f"Bearer {self.token}",
+            **cabecalhos_da_api(self.token),
             "Content-Type": "application/json"
         }
 
@@ -281,6 +292,8 @@ class FiscalClientStartBig:
         """
         try:
             resultado = self._parse_response(resposta.json())
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception:
             return {
                 "status": RESULTADO_NAO_TRANSMITIDO,
@@ -316,6 +329,7 @@ class FiscalClientStartBig:
         try:
             with httpx.Client(timeout=30.0) as client:
                 response = client.post(url, json=body, headers=headers)
+                checar_426(response)
                 response.raise_for_status()
                 return self._parse_response(response.json())
         except httpx.HTTPStatusError as exc:
@@ -334,6 +348,8 @@ class FiscalClientStartBig:
             # Sem resposta: a nota PODE estar autorizada. Ver EmissaoIncertaError.
             logger.error("[FISCAL] Sem resposta ao emitir NF-e: %s", exc)
             raise EmissaoIncertaError(str(exc)) from exc
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception as exc:
             logger.error("[FISCAL] Falha na requisição de emissão: %s", exc)
             raise EmissaoIncertaError(str(exc)) from exc
@@ -360,6 +376,7 @@ class FiscalClientStartBig:
         try:
             with httpx.Client(timeout=30.0) as client:
                 response = client.post(url, json=body, headers=headers)
+                checar_426(response)
                 response.raise_for_status()
                 return self._parse_response(response.json())
         except httpx.HTTPStatusError as exc:
@@ -373,6 +390,8 @@ class FiscalClientStartBig:
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             logger.error("[FISCAL] Sem resposta ao emitir NFS-e: %s", exc)
             raise EmissaoIncertaError(str(exc)) from exc
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception as exc:
             logger.error("[FISCAL] Falha na requisição de emissão da NFS-e: %s", exc)
             raise EmissaoIncertaError(str(exc)) from exc
@@ -398,6 +417,7 @@ class FiscalClientStartBig:
         try:
             with httpx.Client(timeout=30.0) as client:
                 response = client.post(url, json=body, headers=headers)
+                checar_426(response)
                 response.raise_for_status()
                 return self._parse_response(response.json())
         except httpx.HTTPStatusError as exc:
@@ -414,6 +434,8 @@ class FiscalClientStartBig:
         except (httpx.TimeoutException, httpx.TransportError) as exc:
             logger.error("[FISCAL] Sem resposta ao emitir NFC-e: %s", exc)
             raise EmissaoIncertaError(str(exc)) from exc
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception as exc:
             logger.error("[FISCAL] Falha na requisição de emissão de NFC-e: %s", exc)
             raise EmissaoIncertaError(str(exc)) from exc
@@ -444,8 +466,11 @@ class FiscalClientStartBig:
         try:
             with httpx.Client(timeout=15.0) as client:
                 resposta = client.get(url, headers=self._headers_do_arquivo(url))
+                checar_426(resposta)
                 resposta.raise_for_status()
                 return resposta.text
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception as exc:
             # Só o valor dos tributos depende disto. A nota já está autorizada
             # — derrubar o fluxo aqui seria perder o cupom por um detalhe de
@@ -472,8 +497,11 @@ class FiscalClientStartBig:
         try:
             with httpx.Client(timeout=30.0) as client:
                 resposta = client.get(url, headers=self._headers_do_arquivo(url))
+                checar_426(resposta)
                 resposta.raise_for_status()
                 return resposta.content
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception as exc:
             logger.warning("[FISCAL] Falha ao baixar PDF em %s: %s", url, exc)
             return None
@@ -502,6 +530,9 @@ class FiscalClientStartBig:
         try:
             with httpx.Client(timeout=60.0) as client:
                 resposta = client.post(url, json=corpo, headers=self.headers)
+                checar_426(resposta)
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception as exc:
             logger.warning("[FISCAL] Sem resposta ao enviar certificado: %s", exc)
             return {
@@ -531,6 +562,8 @@ class FiscalClientStartBig:
             try:
                 corpo_erro = resposta.json()
                 detalhe = corpo_erro.get("mensagem") or corpo_erro.get("message")
+            except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+                raise
             except Exception:
                 pass
             return {
@@ -543,6 +576,8 @@ class FiscalClientStartBig:
 
         try:
             dados = resposta.json() or {}
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception:
             dados = {}
 
@@ -591,6 +626,9 @@ class FiscalClientStartBig:
         try:
             with httpx.Client(timeout=60.0) as client:
                 resposta = client.post(url, json=corpo, headers=self.headers)
+                checar_426(resposta)
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception as exc:
             logger.warning("[FISCAL] Sem resposta ao ativar a emissao: %s", exc)
             return {
@@ -626,6 +664,8 @@ class FiscalClientStartBig:
                 detalhe = corpo_erro.get("mensagem") or corpo_erro.get("message")
                 if isinstance(detalhe, dict):
                     detalhe = detalhe.get("mensagem")
+            except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+                raise
             except Exception:
                 pass
             return {
@@ -636,6 +676,8 @@ class FiscalClientStartBig:
 
         try:
             dados = resposta.json() or {}
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception:
             dados = {}
         return {
@@ -667,6 +709,9 @@ class FiscalClientStartBig:
         try:
             with httpx.Client(timeout=30.0) as client:
                 resposta = client.post(url, json=corpo, headers=self.headers)
+                checar_426(resposta)
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception as exc:
             logger.warning("[FISCAL] Sem resposta ao enviar CSC: %s", exc)
             return {
@@ -698,6 +743,8 @@ class FiscalClientStartBig:
             try:
                 corpo_erro = resposta.json()
                 detalhe = corpo_erro.get("mensagem") or corpo_erro.get("message")
+            except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+                raise
             except Exception:
                 pass
             return {
@@ -710,6 +757,8 @@ class FiscalClientStartBig:
 
         try:
             dados = resposta.json() or {}
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception:
             dados = {}
         return {"aceito": True, "indisponivel": False, "mensagem": dados.get("mensagem")}
@@ -727,8 +776,11 @@ class FiscalClientStartBig:
         try:
             with httpx.Client(timeout=10.0) as client:
                 response = client.get(url, headers=self.headers)
+                checar_426(response)
                 response.raise_for_status()
                 return response.json() or {}
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception as exc:
             logger.warning("[FISCAL] Não foi possível ler a franquia da plataforma: %s", exc)
             return {}
@@ -746,8 +798,11 @@ class FiscalClientStartBig:
         try:
             with httpx.Client(timeout=10.0) as client:
                 response = client.get(url, headers=self.headers)
+                checar_426(response)
                 response.raise_for_status()
                 return response.json() or {}
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception as exc:
             logger.warning("[FISCAL] Não foi possível ler a rota da NFS-e na plataforma: %s", exc)
             return {}
@@ -767,8 +822,11 @@ class FiscalClientStartBig:
         try:
             with httpx.Client(timeout=10.0) as client:
                 response = client.get(url, headers=self.headers)
+                checar_426(response)
                 response.raise_for_status()
                 return response.json() or {}
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception as exc:
             logger.warning("[FISCAL] Não foi possível ler a habilitação da NFS-e na plataforma: %s", exc)
             return {}
@@ -792,8 +850,11 @@ class FiscalClientStartBig:
         try:
             with httpx.Client(timeout=10.0) as client:
                 response = client.get(url, headers=self.headers)
+                checar_426(response)
                 response.raise_for_status()
                 return response.json() or {}
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception as exc:
             logger.warning("[FISCAL] Não foi possível ler a config da plataforma: %s", exc)
             return {}
@@ -807,6 +868,7 @@ class FiscalClientStartBig:
         try:
             with httpx.Client(timeout=15.0) as client:
                 response = client.get(url, params=params, headers=self.headers)
+                checar_426(response)
                 response.raise_for_status()
                 return self._parse_response(response.json())
         except httpx.HTTPStatusError as exc:
@@ -824,6 +886,8 @@ class FiscalClientStartBig:
                 corpo = {}
                 try:
                     corpo = exc.response.json() or {}
+                except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+                    raise
                 except Exception:
                     pass
                 return {
@@ -835,8 +899,12 @@ class FiscalClientStartBig:
                 }
             try:
                 return self._parse_response(exc.response.json())
+            except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+                raise
             except Exception:
                 return {"status": "erro", "mensagem_sefaz": f"Erro {exc.response.status_code} da API"}
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception as exc:
             logger.error("[FISCAL] Falha na requisição de consulta: %s", exc)
             return {"status": "erro", "mensagem_sefaz": str(exc)}
@@ -853,14 +921,19 @@ class FiscalClientStartBig:
         try:
             with httpx.Client(timeout=20.0) as client:
                 response = client.post(url, json=body, headers=self.headers)
+                checar_426(response)
                 response.raise_for_status()
                 return self._parse_response(response.json())
         except httpx.HTTPStatusError as exc:
             logger.error("[FISCAL] Erro HTTP ao cancelar NF-e: %s", exc.response.status_code)
             try:
                 return self._parse_response(exc.response.json())
+            except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+                raise
             except Exception:
                 return {"status": "erro", "mensagem_sefaz": f"Erro {exc.response.status_code} da API"}
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
+            raise
         except Exception as exc:
             logger.error("[FISCAL] Falha na requisição de cancelamento: %s", exc)
             return {"status": "erro", "mensagem_sefaz": str(exc)}
@@ -884,6 +957,7 @@ class FiscalClientStartBig:
         try:
             with httpx.Client(timeout=20.0) as client:
                 response = client.post(url, json=body, headers=self.headers)
+                checar_426(response)
                 response.raise_for_status()
                 return self._parse_response(response.json())
         except httpx.HTTPStatusError as exc:
@@ -896,6 +970,8 @@ class FiscalClientStartBig:
             # 5xx: não se sabe se o evento chegou à SEFAZ. Quem chama registra
             # ERRO e o operador tenta de novo -- uma duplicidade real volta
             # como rejeição 573, visível, e não como carta perdida.
+            raise
+        except ErpDesatualizado:  # o aviso de atualizacao nunca e engolido
             raise
         except Exception as exc:
             logger.error("[FISCAL] Falha na requisição de carta de correção: %s", exc)
@@ -962,6 +1038,7 @@ class FiscalClientStartBig:
         try:
             with httpx.Client(timeout=30.0) as client:
                 response = client.post(url, json=body, headers=headers)
+                checar_426(response)
                 response.raise_for_status()
                 return self._parse_response(response.json())
         except httpx.HTTPStatusError as exc:

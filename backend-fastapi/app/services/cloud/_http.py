@@ -5,6 +5,8 @@ import httpx
 
 from ._constants import API_TIMEOUT
 from .flow import CloudSyncError
+# Cabecalhos com X-ERP-Versao e checagem do 426 (ver services/plataforma_api.py).
+from app.services.plataforma_api import cabecalhos_da_api, checar_426
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +49,7 @@ async def _request(db, method: str, url: str,
         token = _get_license_token(db)
         if not token:
             raise CloudSyncError("Licença sem token válido - sync adiado.")
-        headers = {"Authorization": f"Bearer {token}"}
+        headers = cabecalhos_da_api(token)  # X-ERP-Versao + Authorization
         try:
             async with _client(API_TIMEOUT) as client:
                 if method == "GET":
@@ -56,6 +58,9 @@ async def _request(db, method: str, url: str,
                     response = await client.post(url, json=payload, headers=headers)
         except httpx.RequestError as e:
             raise CloudSyncError(f"Falha de rede em {url}: {e}") from e
+
+        # Se a API pedir atualizacao (426 ERP_DESATUALIZADO), levanta a excecao aqui.
+        checar_426(response)
 
         if response.status_code == 401 and attempt == 1:
             logger.info("[SYNC] 401 - renovando token e repetindo uma vez.")

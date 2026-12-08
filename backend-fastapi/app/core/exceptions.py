@@ -9,7 +9,24 @@ from sqlalchemy.exc import IntegrityError
 logger = logging.getLogger(__name__)
 
 def setup_exception_handlers(app: FastAPI):
-    
+
+    # 0. Plataforma exige atualizar o ERP (426 ERP_DESATUALIZADO).
+    # Import aqui dentro para evitar import circular entre os modulos do app.
+    from app.services.plataforma_api import CODIGO_ERP_DESATUALIZADO, ErpDesatualizado
+
+    @app.exception_handler(ErpDesatualizado)
+    async def erp_desatualizado_handler(request: Request, exc: ErpDesatualizado):
+        # Responde 426 para o frontend, com o mesmo "codigo" que a plataforma usa.
+        # O frontend decide pelo "codigo" e mostra a "detail" (a mensagem).
+        return JSONResponse(
+            status_code=status.HTTP_426_UPGRADE_REQUIRED,
+            content={
+                "error": "ERP desatualizado",
+                "codigo": CODIGO_ERP_DESATUALIZADO,
+                "detail": exc.mensagem,
+            },
+        )
+
     # 1. Erros de Negócio (Manual)
     @app.exception_handler(StarletteHTTPException)
     async def http_exception_handler(request: Request, exc: StarletteHTTPException):

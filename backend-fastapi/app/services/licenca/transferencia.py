@@ -36,6 +36,8 @@ from app.db.crud.terminal import conectados as terminal_crud
 from app.db.models.configuracao_licenca import ConfiguracaoLicenca
 from app.schemas.licenca import AutoCadastroResponse, DesconectarPayload
 from app.services.licenca import cadastro
+# Cabecalhos com X-ERP-Versao e checagem do 426 (ver services/plataforma_api.py).
+from app.services.plataforma_api import cabecalhos_da_api, checar_426
 from app.services.licenca.constantes import (
     API_DESCONECTAR_URL,
     API_ERP_LOGIN_URL,
@@ -89,7 +91,9 @@ def _entrar_na_conta(email: str, senha: str, hwid: str) -> AutoCadastroResponse:
             resposta = client.post(
                 API_ERP_LOGIN_URL,
                 json={"email": email, "senha": senha, "hwid": hwid},
+                headers=cabecalhos_da_api(),
             )
+            checar_426(resposta)
     except httpx.RequestError as e:
         logger.warning("[licenca] Login na conta sem conexão: %s", e)
         raise _erro(
@@ -321,7 +325,9 @@ async def desativar_esta_maquina(db: Session, hwid_solicitante: str) -> None:
                 resposta = await client.post(
                     API_DESCONECTAR_URL,
                     json=DesconectarPayload(chave=chave, hwid=alvo).model_dump(),
+                    headers=cabecalhos_da_api(),
                 )
+                checar_426(resposta)
                 if resposta.status_code >= 400:
                     logger.warning(
                         "[licenca] Desativação: nuvem recusou %s (%d).", alvo[:8], resposta.status_code

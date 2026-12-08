@@ -19,6 +19,8 @@ from app.db.models.configuracao_licenca import ConfiguracaoLicenca
 from app.db.crud.configuracao import licenca as licenca_crud
 from app.core.hwid import obter_hwid
 from app.services.licenca.cadastro import resgatar_chave_publica_online
+# Cabecalhos com X-ERP-Versao e checagem do 426 (ver services/plataforma_api.py).
+from app.services.plataforma_api import cabecalhos_da_api, checar_426
 from app.services.licenca.constantes import API_CONECTAR_URL, CONECTAR_TIMEOUT_SECONDS
 from app.services.licenca.cripto import decriptar_valor
 from app.services.licenca.recusa import _carencia_vigente, _detalhe_da_recusa, _erro_licenca, _limpar_bloqueio, _recusa_por_vencimento, erro_licenca_de_outra_maquina
@@ -45,7 +47,10 @@ def _tentar_conexao_remota(
         response = client.post(
             API_CONECTAR_URL,
             json=payload.model_dump(),
+            headers=cabecalhos_da_api(),
         )
+    # Checa o 426 antes de ler a resposta (levanta ErpDesatualizado se for o aviso).
+    checar_426(response)
 
     if 200 <= response.status_code < 300:
         resposta = AutoCadastroResponse(**response.json())

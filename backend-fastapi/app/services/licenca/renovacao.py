@@ -40,6 +40,8 @@ from app.schemas.licenca import (
     ValidarResponse,
 )
 from app.services.licenca import _limpar_bloqueio, decriptar_valor
+# URL base configuravel, cabecalhos com X-ERP-Versao e checagem do 426.
+from app.services.plataforma_api import URL_BASE_PLATAFORMA, cabecalhos_da_api, checar_426
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +49,7 @@ logger = logging.getLogger(__name__)
 # Endpoints da API StartBig
 # ===========================================================================
 
-API_BASE = "https://api.startbig.com.br"
+API_BASE = URL_BASE_PLATAFORMA  # URL base configuravel (ver plataforma_api.py)
 API_PLANOS_URL = f"{API_BASE}/licenca/renovacao/planos"
 API_COBRANCA_URL = f"{API_BASE}/licenca/renovacao/cobranca"
 API_VALIDAR_URL = f"{API_BASE}/licenca/validar"
@@ -142,8 +144,10 @@ def _chamar(metodo: str, url: str, **kwargs) -> dict[str, Any]:
     internet, e ai a mensagem tem que dizer isso.
     """
     try:
+        # Cabecalhos de toda chamada: X-ERP-Versao, mais os extras que vierem em kwargs.
+        cabecalhos = {**cabecalhos_da_api(), **kwargs.pop("headers", {})}
         with httpx.Client(timeout=TIMEOUT) as client:
-            resposta = client.request(metodo, url, **kwargs)
+            resposta = client.request(metodo, url, headers=cabecalhos, **kwargs)
     except (httpx.ConnectError, httpx.TimeoutException) as erro:
         logger.warning("[renovacao] Sem conexao com a API StartBig: %s", erro)
         raise _erro(
@@ -153,6 +157,9 @@ def _chamar(metodo: str, url: str, **kwargs) -> dict[str, Any]:
     except httpx.RequestError as erro:
         logger.warning("[renovacao] Falha de rede: %s", erro)
         raise _erro("SEM_CONEXAO", "Nao foi possivel falar com o servidor da StartBig.") from erro
+
+    # Se a API pedir atualizacao (426 ERP_DESATUALIZADO), levanta a excecao aqui.
+    checar_426(resposta)
 
     if resposta.status_code in (404, 501):
         logger.info("[renovacao] API de cobranca ainda nao disponivel (%d).", resposta.status_code)
@@ -416,10 +423,12 @@ def revalidar_agora(db: Session) -> bool:
 
     try:
         with httpx.Client(timeout=TIMEOUT) as client:
-            resposta = client.post(API_VALIDAR_URL, json=payload.model_dump())
+            resposta = client.post(API_VALIDAR_URL, json=payload.model_dump(), headers=cabecalhos_da_api())
     except httpx.RequestError as erro:
         logger.warning("[renovacao] Revalidacao falhou (%s): %s", type(erro).__name__, erro)
         return False
+
+    checar_426(resposta)
 
     if resposta.status_code not in (200, 201):
         logger.warning("[renovacao] Revalidacao: servidor respondeu %d", resposta.status_code)

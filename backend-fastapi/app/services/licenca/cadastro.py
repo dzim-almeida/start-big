@@ -16,6 +16,8 @@ from app.schemas.licenca import (
 from app.db.models.configuracao_licenca import ConfiguracaoLicenca
 from app.db.crud.configuracao import licenca as licenca_crud
 from app.core.hwid import obter_hwid
+# Cabecalhos com X-ERP-Versao e checagem do 426 (ver services/plataforma_api.py).
+from app.services.plataforma_api import ErpDesatualizado, cabecalhos_da_api, checar_426
 from app.services.licenca.constantes import API_AUTO_CADASTRO_URL, API_CHAVE_PUBLICA_URL, CONECTAR_TIMEOUT_SECONDS, MAX_RETRIES, TIMEOUT_SECONDS
 from app.services.licenca.cripto import encriptar_valor
 
@@ -45,7 +47,10 @@ def _chamar_api_auto_cadastro(payload: AutoCadastroPayload) -> AutoCadastroRespo
                 response = client.post(
                     API_AUTO_CADASTRO_URL,
                     json=payload.model_dump(exclude_none=True),
+                    headers=cabecalhos_da_api(),
                 )
+
+            checar_426(response)
 
             if 200 <= response.status_code < 300:
                 return AutoCadastroResponse(**response.json())
@@ -82,6 +87,8 @@ def _chamar_api_auto_cadastro(payload: AutoCadastroPayload) -> AutoCadastroRespo
             )
         except HTTPException:
             raise  # Re-raise erros 4xx sem retry
+        except ErpDesatualizado:
+            raise  # Aviso de atualizacao: sem retry, sobe para o handler mostrar a mensagem
         except Exception as e:
             ultimo_erro = f"Erro inesperado: {e}"
             logger.error(
@@ -114,7 +121,9 @@ def _buscar_chave_publica_online() -> str:
         HTTPException 503: Se o servidor retornar erro.
     """
     with httpx.Client(timeout=CONECTAR_TIMEOUT_SECONDS) as client:
-        response = client.get(API_CHAVE_PUBLICA_URL)
+        response = client.get(API_CHAVE_PUBLICA_URL, headers=cabecalhos_da_api())
+
+    checar_426(response)
 
     if 200 <= response.status_code < 300:
         dados = ChavePublicaResponse(**response.json())

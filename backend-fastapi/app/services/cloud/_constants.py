@@ -1,6 +1,9 @@
 import httpx
 
-API_BASE = "https://api.startbig.com.br"
+# Mesma URL base da plataforma usada no resto do ERP (configuravel por variavel de ambiente).
+from app.services.plataforma_api import URL_BASE_PLATAFORMA
+
+API_BASE = URL_BASE_PLATAFORMA
 API_BACKUP_STATUS_URL = f"{API_BASE}/erp/backup/status"
 API_BACKUP_URL_UPLOAD = f"{API_BASE}/erp/backup/url-upload"
 API_BACKUP_CONFIRMAR = f"{API_BASE}/erp/backup/confirmar"

@@ -14,6 +14,8 @@ from app.db.models.terminal_conectado import TerminalConectado
 from app.db.crud.configuracao import licenca as licenca_crud
 from app.db.crud.terminal import conectados as terminal_crud
 from app.core.hwid import obter_hwid
+# Cabecalhos com X-ERP-Versao e checagem do 426 (ver services/plataforma_api.py).
+from app.services.plataforma_api import cabecalhos_da_api, checar_426
 from app.services.licenca.constantes import API_CONECTAR_URL, API_DESCONECTAR_URL, CONECTAR_TIMEOUT_SECONDS, DESCONECTAR_TIMEOUT
 from app.services.licenca.cripto import decriptar_valor
 from app.services.licenca.recusa import _detalhe_da_recusa, _erro_licenca, _limpar_bloqueio, _recusa_por_vencimento, erro_licenca_de_outra_maquina
@@ -108,6 +110,7 @@ def conectar_terminal(db: Session, terminal_hwid: str) -> None:
             response = client.post(
                 API_CONECTAR_URL,
                 json=payload.model_dump(),
+                headers=cabecalhos_da_api(),  # sem token: conectar acontece antes de ter um
             )
     except (httpx.ConnectError, httpx.TimeoutException) as e:
         # 6. Fallback offline: API indisponível, mas validação local passou — registrar localmente
@@ -117,6 +120,8 @@ def conectar_terminal(db: Session, terminal_hwid: str) -> None:
         return
 
     # 7. Processar resposta da API
+    # Se a API pedir atualizacao (426 ERP_DESATUALIZADO), levanta a excecao aqui.
+    checar_426(response)
     if 200 <= response.status_code < 300:
         terminal = TerminalConectado(hwid=terminal_hwid)
         terminal_crud.create_terminal(db, terminal)
@@ -205,6 +210,7 @@ async def desconectar_terminal(db: Session, terminal_hwid: str) -> dict:
             response = await client.post(
                 API_DESCONECTAR_URL,
                 json=payload.model_dump(),
+                headers=cabecalhos_da_api(),
             )
 
         logger.info(

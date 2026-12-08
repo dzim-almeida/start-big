@@ -5,28 +5,31 @@
 
 import httpx
 
-
-API_AUTO_CADASTRO_URL = "https://api.startbig.com.br/erp/auto-cadastro"
-
-
-API_CONECTAR_URL = "https://api.startbig.com.br/licenca/conectar"
+# URL base da API (vem da configuracao, para poder trocar por variavel de ambiente).
+from app.services.plataforma_api import URL_BASE_PLATAFORMA
 
 
-API_HEARTBEAT_URL = "https://api.startbig.com.br/licenca/heartbeat"
+API_AUTO_CADASTRO_URL = f"{URL_BASE_PLATAFORMA}/erp/auto-cadastro"
 
 
-API_VALIDAR_URL = "https://api.startbig.com.br/licenca/validar"
+API_CONECTAR_URL = f"{URL_BASE_PLATAFORMA}/licenca/conectar"
 
 
-API_DESCONECTAR_URL = "https://api.startbig.com.br/licenca/desconectar"
+API_HEARTBEAT_URL = f"{URL_BASE_PLATAFORMA}/licenca/heartbeat"
 
 
-API_CHAVE_PUBLICA_URL = "https://api.startbig.com.br/licenca/chave-publica"
+API_VALIDAR_URL = f"{URL_BASE_PLATAFORMA}/licenca/validar"
+
+
+API_DESCONECTAR_URL = f"{URL_BASE_PLATAFORMA}/licenca/desconectar"
+
+
+API_CHAVE_PUBLICA_URL = f"{URL_BASE_PLATAFORMA}/licenca/chave-publica"
 
 
 # Login da conta StartBig (e-mail + senha + HWID): ativa ESTE computador.
 # Usado no primeiro acesso e na troca de servidor (services/licenca/transferencia.py).
-API_ERP_LOGIN_URL = "https://api.startbig.com.br/erp/auth/login"
+API_ERP_LOGIN_URL = f"{URL_BASE_PLATAFORMA}/erp/auth/login"
 
 
 TIMEOUT_SECONDS = 30
