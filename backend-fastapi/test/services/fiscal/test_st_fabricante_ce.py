@@ -246,3 +246,42 @@ def test_cest_continua_obrigatorio_com_a_opcao_desligada():
 
 def test_cest_continua_obrigatorio_em_outro_500_com_a_opcao_ligada():
     assert "cest" in _campos_pendentes(_fiscal(cfop="5405"), ligada=True)
+
+
+# --- O erro diz o que falta (10/12/2026) ------------------------------------------
+
+def _erro(db, ligada, **campos) -> str:
+    with pytest.raises(OperacaoInterestadualError) as exc:
+        resolver_aliquotas_venda(db, _venda(_pj(), presenca=9, **campos), "CE", True, st_fabricante_ce=ligada)
+    return exc.value.mensagem
+
+
+def test_erro_aponta_o_cadastro_e_a_opcao(db):
+    mensagem = _erro(db, ligada=False, cfop="5401", csosn="102")
+    assert "hoje: CFOP 5401 e CSOSN 102" in mensagem
+    assert "ligar a opção" in mensagem
+
+
+def test_erro_aponta_so_a_opcao_quando_o_produto_esta_certo(db):
+    mensagem = _erro(db, ligada=False)
+    assert "ligar a opção" in mensagem and "hoje:" not in mensagem
+
+
+def test_erro_aponta_so_o_produto_quando_a_opcao_esta_ligada(db):
+    mensagem = _erro(db, ligada=True, cfop="5102", csosn="102")
+    assert "hoje: CFOP 5102 e CSOSN 102" in mensagem and "ligar a opção" not in mensagem
+
+
+def test_loja_de_outro_estado_nao_recebe_a_dica(db):
+    db.add(AliquotaUF(uf="SP", aliquota_icms_interna=1800, aliquota_pis_padrao=165, aliquota_cofins_padrao=760))
+    db.commit()
+    with pytest.raises(OperacaoInterestadualError) as exc:
+        resolver_aliquotas_venda(db, _venda(_pj(), presenca=9, cfop="5102", csosn="102"), "SP", True)
+    assert exc.value.mensagem.endswith("perfil tributário vinculado.")
+
+
+def test_aviso_do_cest_aponta_a_opcao():
+    fiscal = ProdutoFiscal(produto_id=1, ncm="94036000", cfop_padrao="5401", csosn="500", origem_mercadoria=0)
+    desligada = conferir_fiscal_do_produto(fiscal, "Mesa", 1, simples_nacional=True)
+    assert [p.campo for p in desligada] == ["cest"] and "ligue essa opção" in desligada[0].mensagem
+    assert conferir_fiscal_do_produto(fiscal, "Mesa", 1, simples_nacional=True, st_fabricante_ce=True) == []

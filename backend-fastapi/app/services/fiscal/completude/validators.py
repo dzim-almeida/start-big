@@ -8,7 +8,7 @@ from app.db.models.cliente import Cliente, ClientePF, ClientePJ
 from app.db.models.venda import Venda
 from app.db.models.ordem_servico import OrdemServico
 
-from app.services.fiscal.derivacao.st_fabricante_ce import item_com_st_recolhida
+from app.services.fiscal.derivacao.st_fabricante_ce import CAMINHO_DA_OPCAO, item_com_st_recolhida
 from app.services.fiscal.helpers import criar_pendencia as _p, dias_para_vencer_certificado, get_nome_cliente
 from app.db.crud import fiscal as crud
 
@@ -305,10 +305,14 @@ def conferir_fiscal_do_produto(
     cest_dispensado = st_fabricante_ce and item_com_st_recolhida(fiscal, simples_nacional)
     if _exige_cest(fiscal, simples_nacional) and not fiscal.cest and not cest_dispensado:
         codigo = fiscal.csosn if simples_nacional else fiscal.cst_icms
+        dica = (
+            " Se a loja é fabricante no Ceará e paga a ST em DAE, ligue essa opção em "
+            f"{CAMINHO_DA_OPCAO}: aí o CEST não é exigido."
+        ) if item_com_st_recolhida(fiscal, simples_nacional) else ""
         pendencias.append(_p(
             "item", "cest",
             f"Produto '{nome}' — CEST obrigatório: o código {codigo} "
-            f"indica substituição tributária.",
+            f"indica substituição tributária.{dica}",
             produto_id, nome,
         ))
 

@@ -27,7 +27,7 @@ from app.services.fiscal.derivacao.cfop import (
     derivar_cfop_operacao,
 )
 from app.services.fiscal.derivacao.situacao import derivar_situacao_operacao
-from app.services.fiscal.derivacao.st_fabricante_ce import item_com_st_recolhida
+from app.services.fiscal.derivacao.st_fabricante_ce import dica_para_o_fabricante, item_com_st_recolhida
 from app.services.fiscal.derivacao.credito_simples import aliquota_credito_simples
 from app.services.fiscal.derivacao.troca_cfop import (
     TrocaCfopInvalidaError,
@@ -189,7 +189,7 @@ def eh_operacao_interestadual(venda: Venda, uf_emitente: str, st_fabricante_ce: 
     return _operacao_interestadual(venda, uf_emitente, st_fabricante_ce) is not None
 
 
-def _regra_do_perfil(db: Session, fiscal: Any, produto: Any, uf_destino: str, idx: int):
+def _regra_do_perfil(db: Session, fiscal: Any, produto: Any, uf_destino: str, idx: int, dica: str = ""):
     """
     A regra do perfil tributário do produto para a UF de destino.
 
@@ -202,7 +202,7 @@ def _regra_do_perfil(db: Session, fiscal: Any, produto: Any, uf_destino: str, id
         raise OperacaoInterestadualError(
             f"Produto '{nome}' (item {idx}) não possui perfil tributário "
             f"configurado. Para vendas interestaduais, todos os produtos devem "
-            f"ter um perfil tributário vinculado.",
+            f"ter um perfil tributário vinculado.{dica}",
             campo="perfil_tributario_id",
             item=idx,
         )
@@ -281,7 +281,10 @@ def _resolver_item_interestadual(
 
     regra = None
     if not (operacao.nao_contribuinte and simples_nacional):
-        regra = _regra_do_perfil(db, fiscal, produto, operacao.uf_destino, idx)
+        dica = "" if operacao.nao_contribuinte else dica_para_o_fabricante(
+            fiscal, simples_nacional, uf_emitente, st_fabricante_ce,
+        )
+        regra = _regra_do_perfil(db, fiscal, produto, operacao.uf_destino, idx, dica)
 
     existe_st = (
         not operacao.nao_contribuinte and regra is not None and (regra.mva_st or 0) > 0
