@@ -56,8 +56,9 @@ function escolher(grupo: GrupoCfop, cfop: string | number | undefined) {
 </script>
 
 <template>
-  <div v-if="grupos.length" class="rounded-xl border border-zinc-200 bg-white overflow-hidden" data-cfop-da-nota>
-    <div class="flex items-center gap-2 px-4 py-2.5 bg-zinc-50 border-b border-zinc-100">
+  <!-- Sem overflow-hidden: ele cortava a lista de CFOPs do BaseSelect. -->
+  <div v-if="grupos.length" class="rounded-xl border border-zinc-200 bg-white" data-cfop-da-nota>
+    <div class="flex items-center gap-2 rounded-t-xl px-4 py-2.5 bg-zinc-50 border-b border-zinc-100">
       <ArrowRightLeft :size="14" class="text-zinc-400" />
       <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-500">CFOP</h4>
     </div>

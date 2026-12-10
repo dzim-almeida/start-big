@@ -5,7 +5,7 @@
 
 import re
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -30,6 +30,9 @@ class EmissaoNFeRequest(BaseModel):
     trocar_cfop: Optional[dict[str, str]] = None
     # D4: grava o CFOP escolhido como padrão dos produtos trocados.
     cfop_como_padrao: bool = False
+    # Cliente de outro estado: 1 = retirou na loja (5xxx), 9 = enviada (6xxx).
+    # Ausente = o que a venda já tem.
+    indicador_presenca: Optional[Literal[1, 9]] = None
 
     @field_validator("trocar_cfop")
     @classmethod
@@ -38,6 +41,8 @@ class EmissaoNFeRequest(BaseModel):
 
     @model_validator(mode="after")
     def validar_origem(self):
+        if self.indicador_presenca is not None and not self.venda_id:
+            raise ValueError("indicador_presenca só vale para NF-e de venda.")
         if not self.venda_id and not self.numero_os:
             raise ValueError("Informe venda_id ou numero_os.")
         if self.venda_id and self.numero_os:
@@ -336,6 +341,13 @@ class EmissaoPreviewPagamento(BaseModel):
     valor: int
 
 
+class EmissaoPreviewDestino(BaseModel):
+    """Cliente de outro estado: a conferência pergunta se a mercadoria foi enviada."""
+    uf_cliente: str
+    uf_loja: str
+    enviada: bool
+
+
 class EmissaoPreviewResponse(BaseModel):
     """Dados retornados para a tela de pré-visualização no frontend."""
     destinatario: EmissaoPreviewDestinatario
@@ -346,6 +358,8 @@ class EmissaoPreviewResponse(BaseModel):
     # IE). Ver `services/fiscal/avisos.py`.
     avisos: list[str] = []
     grupos_cfop: list[GrupoCfop] = []
+    # None = cliente do mesmo estado (ou sem endereço): nada a perguntar.
+    destino: Optional[EmissaoPreviewDestino] = None
 
 
 # --- Batch ---

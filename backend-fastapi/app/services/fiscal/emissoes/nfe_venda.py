@@ -24,7 +24,7 @@ from app.services.fiscal.tax_engine import calcular_impostos
 from app.services.fiscal.tax_engine.resolver import resolver_aliquotas_venda
 from app.services.fiscal.emissoes.snapshot import gravar_snapshot
 from app.services.fiscal.emissoes.espelho_nota import espelhar_na_nota_da_venda
-from app.services.fiscal.emissoes import troca_cfop_nota
+from app.services.fiscal.emissoes import destino_nota, troca_cfop_nota
 from app.services.fiscal.emissoes.nucleo import _fiscais_efetivos, _aplicar_resultado, _obter_fiscal_settings, _avisos, recusar_se_nota_repetida
 
 logger = logging.getLogger(__name__)
@@ -97,8 +97,15 @@ def _preparar_dados_emissao(
 
 def preview_nfe_venda(
     db: Session, venda_id: int, empresa_id: int, trocar_cfop: Optional[dict[str, str]] = None,
+    indicador_presenca: Optional[int] = None,
 ) -> dict:
-    """Retorna os dados de pré-visualização da NF-e sem emiti-la."""
+    """
+    Retorna os dados de pré-visualização da NF-e sem emiti-la.
+
+    Com `indicador_presenca`, quem chama precisa desfazer a transação: a prévia
+    calcula com a resposta, mas não a grava (ver `destino_nota.py`).
+    """
+    destino_nota.aplicar_presenca(db, venda_id, indicador_presenca)
     empresa, endereco, venda, simples, resultado_calculo = _preparar_dados_emissao(
         db, venda_id, empresa_id, trocar_cfop=trocar_cfop,
     )
@@ -182,6 +189,7 @@ def preview_nfe_venda(
         "formas_pagamento": formas_preview,
         "avisos": _avisos(empresa, venda.cliente),
         "grupos_cfop": troca_cfop_nota.grupos_cfop(resultado_calculo),
+        "destino": destino_nota.destino_da_previa(venda, endereco, resultado_calculo),
     }
 
 
@@ -192,6 +200,7 @@ def emitir_nfe_venda(
     trocar_cfop: Optional[dict[str, str]] = None,
     cfop_como_padrao: bool = False,
     usuario: Optional[str] = None,
+    indicador_presenca: Optional[int] = None,
 ) -> DocumentoFiscal:
     """
     Emite NF-e para uma venda.
@@ -209,7 +218,11 @@ def emitir_nfe_venda(
     `trocar_cfop` / `cfop_como_padrao` / `usuario`: o CFOP escolhido na
     conferência (C1 de docs/nfe-cfop-e-notas-da-os-plano.md). Sem eles, a nota
     é a de sempre.
+
+    `indicador_presenca`: a resposta de "enviada ou retirada?" da conferência
+    (ver `destino_nota.py`). Fica na venda, e a reemissão a repete.
     """
+    destino_nota.aplicar_presenca(db, venda_id, indicador_presenca)
     empresa, endereco, venda, simples, resultado_calculo = _preparar_dados_emissao(
         db, venda_id, empresa_id, trocar_cfop=trocar_cfop,
     )

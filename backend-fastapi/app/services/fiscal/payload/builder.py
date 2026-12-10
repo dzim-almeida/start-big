@@ -77,6 +77,11 @@ from app.services.fiscal.payload.totais import (  # noqa: F401 — reexportado: 
 # 785, parametrizavel por estado) -- confirmar no ambiente de homologacao.
 INDPRES_BALCAO = 1
 
+# Na NF-e, venda não presencial (2, 3, 4 ou 9) exige o indIntermed -> rejeição
+# 434 (NT 2020.006). Presencial com o campo é a rejeição 435: só vai quando pede.
+INDPRES_COM_INTERMEDIADOR = frozenset({2, 3, 4, 9})
+SEM_INTERMEDIADOR = 0   # venda da própria loja, sem marketplace
+
 
 INDPRES_ENTREGA_DOMICILIO = 4
 
@@ -306,6 +311,9 @@ def montar_payload_nfe(
         # --- Totais (objeto aninhado) ---
         "totais": totais,
     }
+
+    if indicador_presenca in INDPRES_COM_INTERMEDIADOR:
+        payload["indicador_intermediario"] = SEM_INTERMEDIADOR
 
     # Remessa da entrega futura (marcenaria, F4): aponta para a(s) nota(s) de
     # simples faturamento pela chave (refNFe). Venda e OS comum nao mandam.

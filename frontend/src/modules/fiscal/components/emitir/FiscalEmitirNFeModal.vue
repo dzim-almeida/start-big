@@ -64,6 +64,7 @@ function ehRecusa(status: string): boolean {
 
 import FiscalEditarVendaModal from '../detalhes/FiscalEditarVendaModal.vue';
 import CfopDaNotaCampo from './CfopDaNotaCampo.vue';
+import DestinoDaNotaCampo from './DestinoDaNotaCampo.vue';
 import { UserPlus, UserX } from 'lucide-vue-next';
 
 // Lista de Vendas p/ emissão
@@ -86,6 +87,9 @@ const trocasCfop = ref<Record<string, string>>({});
 const cfopComoPadrao = ref(false);
 // As trocas com que a prévia na tela foi calculada (para voltar se a nova for recusada).
 let trocasDaPrevia: Record<string, string> = {};
+
+// Cliente de outro estado: 9 = enviada, 1 = retirada. Vazio = o que a venda já tem.
+const presencaEscolhida = ref<1 | 9 | undefined>();
 
 // Modal de edição / vinculação de cliente na venda
 const modalEditarVendaOpen = ref(false);
@@ -290,7 +294,28 @@ function corpoDaNota() {
     venda_id: vendaSelecionada.value!.id,
     trocar_cfop: trocas,
     cfop_como_padrao: trocas ? cfopComoPadrao.value : undefined,
+    indicador_presenca: presencaEscolhida.value,
   };
+}
+
+/** Enviada ou retirada muda o CFOP de 5 para 6 (ou volta): a troca feita antes não serve mais. */
+async function aoEscolherDestino(enviada: boolean) {
+  if (!vendaSelecionada.value) return;
+  const anterior = {
+    presenca: presencaEscolhida.value, trocas: trocasCfop.value, comoPadrao: cfopComoPadrao.value,
+  };
+  presencaEscolhida.value = enviada ? 9 : 1;
+  trocasCfop.value = {};
+  cfopComoPadrao.value = false;
+  try {
+    previewData.value = await previewMutation.mutateAsync(corpoDaNota());
+    trocasDaPrevia = {};
+  } catch {
+    // A recusa já virou toast; a tela volta à escolha que a prévia mostra.
+    presencaEscolhida.value = anterior.presenca;
+    trocasCfop.value = anterior.trocas;
+    cfopComoPadrao.value = anterior.comoPadrao;
+  }
 }
 
 /** Trocou o CFOP: a prévia volta com o CSOSN e a natureza que acompanham. */
@@ -327,6 +352,7 @@ async function selecionarVenda(venda: SaleSimpleRead) {
   previewData.value = null;
   trocasCfop.value = {};
   trocasDaPrevia = {};
+  presencaEscolhida.value = undefined;
   cfopComoPadrao.value = false;
   
   // Buscar preview
@@ -348,6 +374,7 @@ function handleVoltar() {
   batchResultado.value = null;
   trocasCfop.value = {};
   trocasDaPrevia = {};
+  presencaEscolhida.value = undefined;
   cfopComoPadrao.value = false;
 }
 
@@ -381,6 +408,7 @@ function fecharModal() {
   previewData.value = null;
   trocasCfop.value = {};
   trocasDaPrevia = {};
+  presencaEscolhida.value = undefined;
   cfopComoPadrao.value = false;
   modoLote.value = false;
   vendasSelecionadasLote.value.clear();
@@ -935,6 +963,13 @@ function formatDocumento(doc: string): string {
             </table>
           </div>
         </div>
+
+        <DestinoDaNotaCampo
+          v-if="previewData.destino"
+          :destino="previewData.destino"
+          :disabled="previewMutation.isPending.value || emitirMutation.isPending.value"
+          @escolheu="aoEscolherDestino"
+        />
 
         <CfopDaNotaCampo
           v-model:trocas="trocasCfop"

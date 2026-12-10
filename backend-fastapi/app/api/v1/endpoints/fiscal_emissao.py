@@ -70,7 +70,15 @@ def preview_nfe(
 
     empresa_id = user_token["empresa_id"]
     if payload.venda_id:
-        return preview_nfe_venda(db, payload.venda_id, empresa_id, trocar_cfop=payload.trocar_cfop)
+        try:
+            return preview_nfe_venda(
+                db, payload.venda_id, empresa_id, trocar_cfop=payload.trocar_cfop,
+                indicador_presenca=payload.indicador_presenca,
+            )
+        finally:
+            # A prévia calcula com a resposta da tela, mas não a grava.
+            if payload.indicador_presenca is not None:
+                db.rollback()
     return preview_nfe_os(db, payload.numero_os, empresa_id, trocar_cfop=payload.trocar_cfop)
 
 
@@ -107,7 +115,8 @@ def emitir_nfe(
     if payload.venda_id:
         doc = _handle_db_transaction(
             db, emitir_nfe_venda, payload.venda_id, empresa_id,
-            confirmar_duplicidade=confirmar_duplicidade, **troca,
+            confirmar_duplicidade=confirmar_duplicidade,
+            indicador_presenca=payload.indicador_presenca, **troca,
         )
     else:
         doc = _handle_db_transaction(

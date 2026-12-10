@@ -34,6 +34,7 @@ obrigatório — e a mensagem faz parecer que o ERP montou a nota errada.
 | `items[].unidade_comercial` | item | unidade (UN, KG, CX…) |
 | `formas_pagamento[]` | raiz | grupo `pag` é obrigatório desde a NF-e 4.0 |
 | `presenca_comprador` | raiz | `indPres` |
+| `indicador_intermediario` | raiz | `indIntermed`. Só vai quando `presenca_comprador` é 2, 3, 4 ou 9 (Rejeição 434); na presencial não pode ir (435) |
 | `finalidade_emissao` | raiz | `finNFe` |
 | `consumidor_final` | raiz | `indFinal` |
 | `numero`, `serie` | raiz | numeração é controlada pelo ERP |

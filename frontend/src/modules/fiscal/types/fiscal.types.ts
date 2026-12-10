@@ -257,6 +257,8 @@ export interface EmissaoNFeRequest {
   trocar_cfop?: Record<string, string>;
   /** Grava o CFOP escolhido como padrão dos produtos trocados. */
   cfop_como_padrao?: boolean;
+  /** Cliente de outro estado: 1 = retirou na loja, 9 = enviada. Ausente = o que a venda já tem. */
+  indicador_presenca?: 1 | 9;
 }
 
 export interface CancelamentoRequest {
@@ -394,6 +396,13 @@ export interface GrupoCfop {
   opcoes: OpcaoCfop[];
 }
 
+/** Cliente de outro estado: enviada (CFOP 6xxx) ou retirada na loja (5xxx). */
+export interface EmissaoPreviewDestino {
+  uf_cliente: string;
+  uf_loja: string;
+  enviada: boolean;
+}
+
 export interface EmissaoPreviewResponse {
   destinatario: EmissaoPreviewDestinatario;
   totais: EmissaoPreviewTotais;
@@ -403,6 +412,8 @@ export interface EmissaoPreviewResponse {
   avisos?: string[];
   /** Backend antigo não manda: sem campo de CFOP, a conferência é a de sempre. */
   grupos_cfop?: GrupoCfop[];
+  /** Nulo = cliente do mesmo estado. Backend antigo não manda. */
+  destino?: EmissaoPreviewDestino | null;
 }
 
 // --- Error Detail (409 Conflict) ---
