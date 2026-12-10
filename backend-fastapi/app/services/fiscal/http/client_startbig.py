@@ -69,6 +69,16 @@ class EmissaoIncertaError(Exception):
     """
 
 
+class ConsultaSemRespostaError(Exception):
+    """A consulta falhou, e falha de consulta nao diz nada sobre a nota.
+
+    E o `EmissaoIncertaError` da outra porta. Em 10/12/2026 a consulta de uma
+    NFS-e sem retorno voltou 401 (token da Focus trocado) e virou "erro" ->
+    REJEITADA, que e reemitivel: a mesma sequencia de nota duplicada. Quem
+    consulta deixa o status como estava e tenta de novo depois.
+    """
+
+
 # Chaves cujo valor nunca pode ir para o log em disco do cliente.
 _CHAVES_SENSIVEIS = (
     "password", "senha", "token", "secret", "certificado", "csc",
@@ -826,13 +836,22 @@ class FiscalClientStartBig:
                         "Esta nota nao consta na emissora."
                     ),
                 }
+            # Qualquer outro erro HTTP (401, 429, 5xx...) e falha da CONSULTA. A
+            # rejeicao de verdade vem em 200, com o `status` da nota no corpo.
             try:
-                return self._parse_response(exc.response.json())
+                corpo = exc.response.json()
             except Exception:
-                return {"status": "erro", "mensagem_sefaz": f"Erro {exc.response.status_code} da API"}
+                corpo = None
+            corpo = corpo if isinstance(corpo, dict) else {}
+            if corpo.get("status_focus"):
+                return self._parse_response(corpo)
+            motivo = corpo.get("message") or corpo.get("mensagem") or "sem detalhe"
+            raise ConsultaSemRespostaError(
+                f"{motivo} (HTTP {exc.response.status_code})"
+            ) from exc
         except Exception as exc:
             logger.error("[FISCAL] Falha na requisição de consulta: %s", exc)
-            return {"status": "erro", "mensagem_sefaz": str(exc)}
+            raise ConsultaSemRespostaError("sem comunicação com a plataforma") from exc
 
     def cancelar_nfe(
         self, ref: str, justificativa: str, tipo_documento: str = "NFE"

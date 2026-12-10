@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.db.models.documento_fiscal import DocumentoFiscal
 from app.db.crud import fiscal as crud
 from app.services.fiscal.http import get_fiscal_client
+from app.services.fiscal.http.client_startbig import ConsultaSemRespostaError
 from app.services.fiscal.emissoes.espelho_nota import espelhar_na_nota_da_venda
 from app.db.session import SessionLocal
 from app.services.fiscal.emissoes.nucleo import STATUS_CONSULTAVEIS, _aplicar_resultado, _obter_fiscal_settings
@@ -55,6 +56,14 @@ def consultar_documento(db: Session, documento_id: int, empresa_id: int) -> Docu
             aplicar_efeitos_autorizacao(db, doc)
     except NotImplementedError:
         pass
+    except ConsultaSemRespostaError as e:
+        # O status fica como estava: só a mensagem muda, para o operador saber
+        # que a consulta falhou e que a nota continua sem desfecho.
+        logger.error("[FISCAL] Consulta sem resposta doc=%d: %s", documento_id, e)
+        doc.mensagem_sefaz = (
+            f"Não foi possível consultar a nota agora: {str(e)[:300]}. "
+            "Ela continua sem retorno: consulte de novo em instantes e não emita outra por cima."
+        )
     except Exception as e:
         logger.error("[FISCAL] Erro ao consultar doc=%d: %s", documento_id, e)
 
