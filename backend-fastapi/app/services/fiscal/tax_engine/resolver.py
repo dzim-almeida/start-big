@@ -24,6 +24,7 @@ from app.db.models.produto_fiscal import ProdutoFiscal
 from app.services.fiscal.derivacao.cfop import (
     IND_IE_NAO_CONTRIBUINTE,
     SUFIXOS_PRODUCAO_PROPRIA,
+    cfop_de_venda_do_mei,
     derivar_cfop_operacao,
 )
 from app.services.fiscal.derivacao.situacao import derivar_situacao_operacao
@@ -35,6 +36,7 @@ from app.services.fiscal.derivacao.troca_cfop import (
     validar_troca,
 )
 from app.services.fiscal.cadastro.tributacao import fiscal_efetivo
+from app.services.fiscal.helpers import CRT_MEI
 from app.db.models.venda import Venda
 
 from .constants import (
@@ -447,7 +449,8 @@ def resolver_aliquotas_venda(
         aliquota_credito_loja: pCredSN da loja em centésimos
             (`nfe_aliquota_credito_simples`). Só pesa no CSOSN 101/201 de
             produto sem alíquota própria. Ver `derivacao/credito_simples.py`.
-        crt: regime da empresa; o MEI (4) não transfere crédito.
+        crt: regime da empresa; o MEI (4) não transfere crédito e só vende
+            com 5102/6102 (`derivacao/cfop.py::cfop_de_venda_do_mei`).
 
     Returns:
         Tupla (itens_entrada, dados_nota) pronta para calcular_impostos().
@@ -559,6 +562,8 @@ def resolver_aliquotas_venda(
             cst_cofins = fiscal.cst_cofins if fiscal and fiscal.cst_cofins else "01"
 
         cfop_item = inter.cfop if inter else _cfop_interno(fiscal, produto, idx)
+        if crt == CRT_MEI:
+            cfop_item = cfop_de_venda_do_mei(cfop_item)
         cst_icms_item = inter.cst_icms if inter else (fiscal.cst_icms if fiscal else None)
         # Entrega futura da marcenaria (docs/marcenaria-faturamento-plano.md, F4):
         # a operacao manda no sufixo (922 simples faturamento, 116/117 remessa) e

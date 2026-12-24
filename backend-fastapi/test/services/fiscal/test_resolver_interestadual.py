@@ -308,3 +308,41 @@ def test_venda_interna_recusa_6404_que_nao_tem_par_interno(db):
     venda.itens[0].produto.fiscal.cfop_padrao = "6404"
     with pytest.raises(DadosFiscaisAusentesError, match="6404"):
         resolver_aliquotas_venda(db, venda, "SP", simples_nacional=True)
+
+
+# --- MEI (CRT 4): só 5102/6102 (NT 2024.001, Rejeição 337) ----------------------
+
+def _cfop(db, venda, crt):
+    itens, _ = resolver_aliquotas_venda(db, venda, "SP", simples_nacional=True, crt=crt)
+    return itens[0].cfop, itens[0].csosn
+
+
+def test_mei_vendendo_a_cpf_de_outro_estado_sai_6102(db):
+    """O caso de 11/12/2026: produto 5102/102, cliente CPF de fora, saía 6108."""
+    assert _cfop(db, _venda(_pf()), crt=4) == ("6102", "102")
+
+
+def test_simples_que_nao_e_mei_continua_6108(db):
+    assert _cfop(db, _venda(_pf()), crt=1) == ("6108", "102")
+
+
+@pytest.mark.parametrize("cliente", [_pf, lambda: _pj(ie="1234567890")])
+def test_mei_que_fabrica_tambem_sai_6102(db, perfil, cliente):
+    venda = _venda(cliente(), perfil_id=perfil.id)
+    venda.itens[0].produto.fiscal.cfop_padrao = "5101"
+    assert _cfop(db, venda, crt=4)[0] == "6102"
+
+
+@pytest.mark.parametrize("crt, esperado", [(4, "5102"), (1, "5101")])
+def test_producao_propria_dentro_do_estado(db, crt, esperado):
+    venda = _venda(_pf(), uf_cliente=State.SAO_PAULO)
+    venda.itens[0].produto.fiscal.cfop_padrao = "5101"
+    assert _cfop(db, venda, crt=crt)[0] == esperado
+
+
+def test_mei_com_st_nao_e_trocado_sozinho(db):
+    """5405 → 5102 muda a tributação: é decisão do contador, não do motor."""
+    venda = _venda(_pf(), uf_cliente=State.SAO_PAULO)
+    venda.itens[0].produto.fiscal.cfop_padrao = "5405"
+    venda.itens[0].produto.fiscal.csosn = "500"
+    assert _cfop(db, venda, crt=4) == ("5405", "500")

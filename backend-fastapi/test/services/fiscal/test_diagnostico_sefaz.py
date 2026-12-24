@@ -115,3 +115,10 @@ def test_documento_rejeitado_ou_denegado_leva_o_diagnostico(status):
 @pytest.mark.parametrize("status", ["AUTORIZADA", "PROCESSANDO", "CANCELADA", "NAO_TRANSMITIDA"])
 def test_outros_status_nao_tem_diagnostico(status):
     assert _doc(status, 100, "Autorizado o uso").model_dump()["diagnostico"] is None
+
+
+def test_337_fala_do_cfop_do_mei_e_nao_manda_usar_500():
+    d = diagnosticar(337, "Rejeição: CFOP inválido para emitente MEI (CRT=4) [nItem:1]")
+    assert d["cstat"] == 337 and d["categoria"] == "TRIBUTACAO"
+    assert "5102" in d["explicacao"] and "6102" in d["explicacao"]
+    assert "ou 500 para ST" not in d["como_resolver"]

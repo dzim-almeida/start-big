@@ -144,6 +144,13 @@ TABELA: dict[int, Callable[[Optional[str]], dict]] = {
         "Consulte o CNPJ do cliente no CCC (dfe-portal.svrs.rs.gov.br/NFE/CCC) ou no SINTEGRA. Ele precisa regularizar com o contador dele. Se a compra é para uso próprio da pessoa, a nota pode sair no CPF dela.",
         ("EDITAR_VENDA", "Trocar Cliente da Venda"),
     ),
+    337: lambda _m: _diag(
+        "TRIBUTACAO", "cStat 337 · CFOP do MEI",
+        "CFOP Não Permitido para MEI",
+        "A empresa é MEI, e o MEI só vende mercadoria com CFOP 5102 (dentro do estado) ou 6102 (para outro estado), sempre com CSOSN 102.",
+        "Confira no cadastro do produto se o CFOP é 5102 e o CSOSN é 102. Depois emita pela tela de NF-e, conferindo os dois na prévia. Se o produto tem substituição tributária (CFOP 5405 ou CSOSN 500), fale com o contador antes de trocar.",
+        ("RESOLVER_PRODUTOS", "Ajustar Dados do Produto"),
+    ),
     481: lambda _m: _diag(
         "CONFIGURACAO", "cStat 481 · Regime tributário",
         "Regime Tributário da Sua Empresa Diverge da SEFAZ",

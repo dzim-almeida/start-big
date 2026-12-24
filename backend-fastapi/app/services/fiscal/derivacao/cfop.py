@@ -204,6 +204,28 @@ def derivar_cfop_operacao(
     return f"{GRUPO_INTERESTADUAL}{sufixo}"
 
 
+# Vendas comuns que o MEI não pode declarar -> a que ele usa no lugar.
+_SUFIXOS_DE_VENDA_DO_MEI = frozenset({"101", "107", "108"})
+
+
+def cfop_de_venda_do_mei(cfop: Optional[str]) -> Optional[str]:
+    """
+    CFOP de venda comum de um emitente MEI (CRT 4): sempre 5102 ou 6102.
+
+    NT 2024.001 (regras N12a-90/91, Rejeição 337): com CSOSN 102 o MEI só pode
+    usar 5102 e 6102. O Ajuste SINIEF 3/22 redefiniu os dois como "qualquer
+    venda de mercadoria efetuada pelo MEI", então produção própria (101) e não
+    contribuinte de outro estado (107/108) não têm código à parte. Em
+    11/12/2026 a venda a um CPF de outro estado saía 6108 e voltava recusada.
+
+    ST, entrega futura e serviço passam direto: não são venda comum, e trocar
+    o CFOP deles mudaria a tributação sem o contador.
+    """
+    if cfop and cfop[1:] in _SUFIXOS_DE_VENDA_DO_MEI:
+        return f"{cfop[0]}{SUFIXO_REVENDA}"
+    return cfop
+
+
 def derivar_cfop(
     ctx: ContextoDerivacao,
     *,
