@@ -106,8 +106,16 @@ pub fn get_config_dir(app: &AppHandle) -> PathBuf {
     path
 }
 
+/// Dev (`tauri dev`) e app instalado usam arquivos SEPARADOS. Antes os dois
+/// dividiam o `system-config.json`: configurar "Servidor" no dev fazia o exe
+/// instalado na mesma máquina abrir como servidor em vez de terminal (22/12/2026).
+#[cfg(debug_assertions)]
+const NOME_CONFIG: &str = "system-config.dev.json";
+#[cfg(not(debug_assertions))]
+const NOME_CONFIG: &str = "system-config.json";
+
 fn get_config_path(app: &AppHandle) -> PathBuf {
-    get_config_dir(app).join("system-config.json")
+    get_config_dir(app).join(NOME_CONFIG)
 }
 
 /// Grava de forma atômica (tmp + rename) preservando a versão anterior em `.bak`.
