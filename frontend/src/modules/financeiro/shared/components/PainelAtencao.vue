@@ -12,7 +12,8 @@
  */
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { AlertTriangle, ArrowRight, BellOff, CircleAlert, X } from 'lucide-vue-next';
+import { useStorage } from '@vueuse/core';
+import { AlertTriangle, ArrowRight, BellOff, ChevronDown, CircleAlert, X } from 'lucide-vue-next';
 
 import { formatCurrency } from '@/shared/utils/finance';
 import { formatDataPura } from '@/shared/utils/date.utils';
@@ -98,7 +99,8 @@ function traduzir(alerta: AlertaFinanceiro): Texto | null {
     case 'SALDO_DESATUALIZADO':
       return {
         titulo: `Saldo conferido há ${alerta.quantidade} dias`,
-        detalhe: 'O saldo anda sozinho com as vendas e as contas pagas. Uma vez por mês, confira a gaveta e o banco: se bater, é só confirmar.',
+        detalhe:
+          'O saldo anda sozinho com as vendas e as contas pagas. Uma vez por mês, confira a gaveta e o banco: se bater, é só confirmar.',
         acao: 'Conferir saldo',
         evento: 'informarSaldo',
       };
@@ -120,7 +122,8 @@ function traduzir(alerta: AlertaFinanceiro): Texto | null {
     case 'DEPENDENCIA_DE_ORIGEM':
       return {
         titulo: `${alerta.quantidade}% do seu dinheiro vem de ${alerta.rotulo}`,
-        detalhe: 'Uma semana parada nessa frente para o seu caixa inteiro. Não é erro — é risco concentrado.',
+        detalhe:
+          'Uma semana parada nessa frente para o seu caixa inteiro. Não é erro — é risco concentrado.',
         acao: 'Ver a série',
         rota: 'finance-analysis',
       };
@@ -142,7 +145,8 @@ function traduzir(alerta: AlertaFinanceiro): Texto | null {
     case 'DESPESA_SEM_CATEGORIA':
       return {
         titulo: `${valor} gastos sem categoria`,
-        detalhe: 'Enquanto a maior fatia se chamar "Sem categoria", o resumo não diz para onde o dinheiro foi.',
+        detalhe:
+          'Enquanto a maior fatia se chamar "Sem categoria", o resumo não diz para onde o dinheiro foi.',
         acao: 'Classificar',
         rota: 'finance-payable',
         query: { filtro: 'sem-categoria' },
@@ -159,6 +163,26 @@ const itens = computed(() =>
     .map((alerta) => ({ alerta, texto: traduzir(alerta) }))
     .filter((item): item is { alerta: AlertaFinanceiro; texto: Texto } => item.texto !== null),
 );
+
+// --- Recolher o painel ---
+//
+// Aberto, o painel ocupa meia tela e empurra o resumo do mês para baixo. Fechado,
+// vira uma linha só, com a contagem — e os CRÍTICOS em vermelho continuam à vista,
+// para que recolher não vire esconder o problema que não pode esperar. A escolha
+// fica gravada nesta máquina e vale para as próximas aberturas.
+const recolhido = useStorage('financeiro.painelAtencao.recolhido', true);
+
+const totalCriticos = computed(
+  () => itens.value.filter((item) => item.alerta.severidade === 'CRITICO').length,
+);
+
+const resumoRecolhido = computed(() => {
+  const total = itens.value.length;
+  const avisos = `${total} ${total === 1 ? 'aviso' : 'avisos'}`;
+  if (!totalCriticos.value) return avisos;
+  const criticos = `${totalCriticos.value} ${totalCriticos.value === 1 ? 'crítico' : 'críticos'}`;
+  return `${avisos} · ${criticos}`;
+});
 
 function agir(item: { alerta: AlertaFinanceiro; texto: Texto }) {
   if (item.texto.evento) return emit(item.texto.evento);
@@ -192,38 +216,62 @@ function adiarPor(codigo: string, dias: number) {
 
 <template>
   <section v-if="itens.length" class="rounded-2xl border border-zinc-100 bg-white p-5 shadow-sm">
-    <h3 class="flex items-center gap-2 text-sm font-bold text-zinc-800">
-      <CircleAlert :size="16" class="text-amber-500" /> Precisa de atenção
-    </h3>
-
-    <ul class="mt-4 flex flex-col divide-y divide-zinc-100">
-      <li
-        v-for="item in itens"
-        :key="item.alerta.codigo"
-        class="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+    <button
+      type="button"
+      class="flex w-full items-center gap-2 text-left cursor-pointer group"
+      :aria-expanded="!recolhido"
+      :title="recolhido ? 'Mostrar os avisos' : 'Recolher os avisos'"
+      @click="recolhido = !recolhido"
+    >
+      <CircleAlert :size="16" :class="totalCriticos ? 'text-rose-500' : 'text-amber-500'" />
+      <h3 class="text-sm font-bold text-zinc-800">Precisa de atenção</h3>
+      <span
+        class="rounded-full px-2 py-0.5 text-xs font-semibold"
+        :class="totalCriticos ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'"
       >
-        <div class="flex min-w-0 gap-3">
-          <!-- A cor é o único peso visual que separa "resolva hoje" de
+        {{ resumoRecolhido }}
+      </span>
+      <span
+        class="ml-auto flex items-center gap-1 text-xs font-medium text-zinc-400 group-hover:text-zinc-700"
+      >
+        {{ recolhido ? 'Mostrar' : 'Recolher' }}
+        <ChevronDown
+          :size="14"
+          class="transition-transform"
+          :class="recolhido ? '' : 'rotate-180'"
+        />
+      </span>
+    </button>
+
+    <template v-if="!recolhido">
+      <ul class="mt-4 flex flex-col divide-y divide-zinc-100">
+        <li
+          v-for="item in itens"
+          :key="item.alerta.codigo"
+          class="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+        >
+          <div class="flex min-w-0 gap-3">
+            <!-- A cor é o único peso visual que separa "resolva hoje" de
                "resolva esta semana". Ícone igual para os dois deixaria o
                painel achatado. -->
-          <AlertTriangle
-            :size="16"
-            class="mt-0.5 shrink-0"
-            :class="item.alerta.severidade === 'CRITICO' ? 'text-rose-500' : 'text-amber-500'"
-          />
-          <div class="min-w-0">
-            <p
-              class="text-sm font-semibold"
-              :class="item.alerta.severidade === 'CRITICO' ? 'text-rose-700' : 'text-zinc-800'"
-            >
-              {{ item.texto.titulo }}
-            </p>
-            <p class="mt-0.5 text-xs text-zinc-500">{{ item.texto.detalhe }}</p>
+            <AlertTriangle
+              :size="16"
+              class="mt-0.5 shrink-0"
+              :class="item.alerta.severidade === 'CRITICO' ? 'text-rose-500' : 'text-amber-500'"
+            />
+            <div class="min-w-0">
+              <p
+                class="text-sm font-semibold"
+                :class="item.alerta.severidade === 'CRITICO' ? 'text-rose-700' : 'text-zinc-800'"
+              >
+                {{ item.texto.titulo }}
+              </p>
+              <p class="mt-0.5 text-xs text-zinc-500">{{ item.texto.detalhe }}</p>
+            </div>
           </div>
-        </div>
 
-        <div class="flex shrink-0 items-center gap-4">
-          <!-- ADIAR, e nunca "dispensar": o aviso volta ao fim do prazo se o
+          <div class="flex shrink-0 items-center gap-4">
+            <!-- ADIAR, e nunca "dispensar": o aviso volta ao fim do prazo se o
                problema continuar. Sem esta saída, o alerta que o dono decidiu
                não resolver grita todos os dias — e é assim que ele aprende a
                ignorar o painel inteiro.
@@ -231,63 +279,64 @@ function adiarPor(codigo: string, dias: number) {
                recalculada a cada abertura, então o alerta do problema resolvido
                não chega a nascer. Um botão "resolvido" só serviria para
                esconder problema que continua de pé. -->
-          <div v-if="escolhendoPrazo === item.alerta.codigo" class="flex items-center gap-2">
-            <span class="text-xs text-zinc-400">Calar por</span>
+            <div v-if="escolhendoPrazo === item.alerta.codigo" class="flex items-center gap-2">
+              <span class="text-xs text-zinc-400">Calar por</span>
+              <button
+                v-for="prazo in PRAZOS"
+                :key="prazo.dias"
+                type="button"
+                class="rounded-md border border-zinc-200 px-2 py-0.5 text-xs font-medium text-zinc-600 cursor-pointer hover:border-zinc-400 hover:text-zinc-900"
+                :disabled="adiar.isPending.value"
+                @click="adiarPor(item.alerta.codigo, prazo.dias)"
+              >
+                {{ prazo.rotulo }}
+              </button>
+              <button
+                type="button"
+                class="text-zinc-300 cursor-pointer hover:text-zinc-600"
+                title="Cancelar"
+                @click="escolhendoPrazo = null"
+              >
+                <X :size="13" />
+              </button>
+            </div>
+
             <button
-              v-for="prazo in PRAZOS"
-              :key="prazo.dias"
+              v-else
               type="button"
-              class="rounded-md border border-zinc-200 px-2 py-0.5 text-xs font-medium text-zinc-600 cursor-pointer hover:border-zinc-400 hover:text-zinc-900"
+              class="flex items-center gap-1 text-xs font-medium text-zinc-400 cursor-pointer hover:text-zinc-700"
+              title="Calar este aviso por um tempo"
               :disabled="adiar.isPending.value"
-              @click="adiarPor(item.alerta.codigo, prazo.dias)"
+              @click="escolhendoPrazo = item.alerta.codigo"
             >
-              {{ prazo.rotulo }}
+              <BellOff :size="13" /> Adiar
             </button>
+
             <button
+              v-if="item.texto.acao"
               type="button"
-              class="text-zinc-300 cursor-pointer hover:text-zinc-600"
-              title="Cancelar"
-              @click="escolhendoPrazo = null"
+              class="flex items-center gap-1 text-xs font-semibold text-brand-primary cursor-pointer hover:underline underline-offset-2"
+              @click="agir(item)"
             >
-              <X :size="13" />
+              {{ item.texto.acao }} <ArrowRight :size="13" />
             </button>
           </div>
+        </li>
+      </ul>
 
-          <button
-            v-else
-            type="button"
-            class="flex items-center gap-1 text-xs font-medium text-zinc-400 cursor-pointer hover:text-zinc-700"
-            title="Calar este aviso por um tempo"
-            :disabled="adiar.isPending.value"
-            @click="escolhendoPrazo = item.alerta.codigo"
-          >
-            <BellOff :size="13" /> Adiar
-          </button>
-
-          <button
-            v-if="item.texto.acao"
-            type="button"
-            class="flex items-center gap-1 text-xs font-semibold text-brand-primary cursor-pointer hover:underline underline-offset-2"
-            @click="agir(item)"
-          >
-            {{ item.texto.acao }} <ArrowRight :size="13" />
-          </button>
-        </div>
-      </li>
-    </ul>
-
-    <!-- A frase antiga ("ele volta — com o número daquele dia, não com o de
+      <!-- A frase antiga ("ele volta — com o número daquele dia, não com o de
          hoje") respondia a pergunta errada, e de forma ambígua: "daquele dia"
          lia como o número de quando se adiou, que é justamente o contrário do
          que o backend faz. A dúvida real de quem olha o painel é outra — "e se
          eu já resolvi, vai me encher de novo?" — e é ela que esta versão
          responde, na primeira linha. -->
-    <p class="mt-3 text-xs text-zinc-400">
-      <span class="font-medium text-zinc-500">Resolveu? O aviso some sozinho.</span>
-      Esta lista é recalculada toda vez que a tela abre, então o problema resolvido não
-      volta a aparecer. <span class="font-medium text-zinc-500">Adiar</span> é para o
-      aviso que você leu e decidiu não tratar agora: ele cala pelo prazo escolhido e só
-      reaparece no fim dele, com o número daquele momento, se o problema ainda existir.
-    </p>
+      <p class="mt-3 text-xs text-zinc-400">
+        <span class="font-medium text-zinc-500">Resolveu? O aviso some sozinho.</span>
+        Esta lista é recalculada toda vez que a tela abre, então o problema resolvido não volta a
+        aparecer. <span class="font-medium text-zinc-500">Adiar</span> é para o aviso que você leu e
+        decidiu não tratar agora: ele cala pelo prazo escolhido e só reaparece no fim dele, com o
+        número daquele momento, se o problema ainda existir.
+      </p>
+    </template>
   </section>
 </template>
