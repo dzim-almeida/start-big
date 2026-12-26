@@ -4,6 +4,8 @@ import { BASE_CUSTOMER_URL } from '../constants/customer.constant';
 
 import {
   CustomerPaginationSchema,
+  CustomerStatsSchema,
+  type CustomerStatsDataType,
   type CustomerPaginationDataType,
   type CustomerParamsDataType,
   type CustomerUnionReadSchemaDataType,
@@ -30,6 +32,9 @@ export async function getAllCustomers(
   const queryParams: Record<string, string | number | boolean> = {};
   if (params.search) queryParams.buscar = params.search;
   if (params.only_active !== undefined) queryParams.only_active = params.only_active;
+  if (params.only_inactive) queryParams.only_inactive = true;
+  if (params.tipo) queryParams.tipo = params.tipo;
+  if (params.ordenar) queryParams.ordenar = params.ordenar;
   if (params.page) queryParams.page = params.page;
   if (params.limit) queryParams.limit = params.limit;
 
@@ -44,6 +49,13 @@ export async function getAllCustomers(
     return data as CustomerPaginationDataType;
   }
   return result.data;
+}
+
+// ── GET Stats (cadastro inteiro, não a página) ─────────────────────────────
+
+export async function getCustomerStats(): Promise<CustomerStatsDataType> {
+  const { data } = await api.get<CustomerStatsDataType>(`${BASE_CUSTOMER_URL}/stats`);
+  return CustomerStatsSchema.parse(data);
 }
 
 // ── GET By ID ──────────────────────────────────────────────────────────────

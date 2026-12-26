@@ -22,6 +22,9 @@ export type {
 export const CustomerParamsSchema = z.object({
   search: z.string().max(255, 'A busca pode ter no máximo 255 caracteres').optional().nullable(),
   only_active: z.boolean().optional(),
+  only_inactive: z.boolean().optional(),
+  tipo: z.enum(['PF', 'PJ']).optional(),
+  ordenar: z.enum(['recentes', 'nome']).optional(),
   page: z.number().int().min(1).optional(),
   limit: z.number().int().min(1).max(100).optional(),
 });
@@ -45,7 +48,7 @@ export const CustomerPaginationSchema = z.object({
 
 export type CustomerPaginationDataType = z.infer<typeof CustomerPaginationSchema>;
 
-// ── Stats (calculadas localmente) ──────────────────────────────────────────
+// ── Stats (contadas pelo servidor em /clientes/stats) ──────────────────────
 
 export const CustomerStatsSchema = z.object({
   total: z.number().int(),

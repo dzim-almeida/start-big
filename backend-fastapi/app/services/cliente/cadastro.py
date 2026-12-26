@@ -186,6 +186,11 @@ def get_cliente_simple_by_search(db: Session, search: str = None) -> list[Client
     return cliente_crud.get_cliente_simple_by_search(db, search=search)
 
 
+def get_cliente_stats(db: Session) -> dict:
+    """Contadores do cadastro inteiro, para os cards da tela de clientes."""
+    return cliente_crud.get_cliente_stats(db)
+
+
 def cliente_exists(db: Session, cliente_id: int) -> None:
     """Verifica se um cliente existe no banco."""
     customer_in_db = cliente_crud.get_cliente_by_id(db, cliente_id=cliente_id)

@@ -1,10 +1,9 @@
 import { ref, computed, watch } from 'vue';
 
-import { useCustomerQueryAll } from './request/useCustomerGet.queries';
+import { useCustomerQueryAll, useCustomerStatsQuery } from './request/useCustomerGet.queries';
 
 import type {
   ClienteFormatted,
-  ClienteStatsData,
   CustomersTypes,
 } from '../types/clientes.types';
 
@@ -15,7 +14,7 @@ import { getInitials } from '@/shared/utils/string.utils';
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 function formatCustomer(customer: CustomerUnionReadSchemaDataType): ClienteFormatted {
-  const name = isCustomerPF(customer) ? customer.nome : customer.nome_fantasia;
+  const name = isCustomerPF(customer) ? customer.nome : customer.nome_fantasia || customer.razao_social;
   const doc = isCustomerPF(customer) ? customer.cpf : customer.cnpj;
 
   return {
@@ -28,22 +27,12 @@ function formatCustomer(customer: CustomerUnionReadSchemaDataType): ClienteForma
   } as ClienteFormatted;
 }
 
-function calculateStats(customers: CustomerUnionReadSchemaDataType[]): ClienteStatsData {
-  return {
-    total: customers.length,
-    ativos: customers.filter((c) => c.ativo).length,
-    pf: customers.filter((c) => c.tipo === 'PF').length,
-    pj: customers.filter((c) => c.tipo === 'PJ').length,
-  };
-}
-
 // ── Composable ─────────────────────────────────────────────────────────────
 
 /**
- * Ao garimpar desativados a página vem cheia: o servidor devolve TODOS (não há
- * modo "só inativos" na rota) e o recorte de inativos acontece aqui. Com a
- * página padrão de 20, quem tem poucos inativos via tela vazia e paginação
- * dizendo que havia mais. 100 é o teto da rota.
+ * O servidor já devolve só os desativados (`only_inactive`). A página cheia
+ * fica para o terminal atualizado antes do servidor: a versão antiga ignora o
+ * parâmetro, devolve TODOS, e o recorte volta a acontecer aqui. 100 é o teto.
  */
 const LIMITE_GARIMPO_INATIVOS = 100;
 
@@ -52,6 +41,7 @@ export function useCustomers() {
     searchQuery,
     customers: rawCustomers,
     onlyActive,
+    tipo,
     pageLimit,
     totalPages,
     totalItems,
@@ -75,6 +65,7 @@ export function useCustomers() {
     (filtro) => {
       const garimpandoInativos = filtro === 'inactive';
       onlyActive.value = !garimpandoInativos;
+      tipo.value = filtro === 'PF' || filtro === 'PJ' ? filtro : undefined;
       pageLimit.value = garimpandoInativos ? LIMITE_GARIMPO_INATIVOS : undefined;
     },
     { immediate: true },
@@ -96,7 +87,10 @@ export function useCustomers() {
       .sort((a, b) => a.sortName.localeCompare(b.sortName, 'pt-BR'));
   });
 
-  const stats = computed<ClienteStatsData>(() => calculateStats(rawCustomers.value));
+  // Vem do servidor: a lista daqui é só uma página (20), contar nela dava 20
+  // para qualquer loja com mais clientes que isso. Fica `undefined` enquanto
+  // carrega ou se o servidor for de versão antiga, sem a rota.
+  const { data: stats } = useCustomerStatsQuery();
 
   return {
     customers: filteredCustomers,

@@ -264,3 +264,81 @@ def test_toggle_status_cliente(client: TestClient, header_with_token, valid_pf_p
     # Assert 2
     assert res_enable.status_code == status.HTTP_200_OK
     assert res_enable.json()["ativo"] is True
+
+
+def test_stats_conta_o_cadastro_inteiro_e_nao_a_pagina(
+    client: TestClient, header_with_token, valid_pf_payload, valid_pj_payload
+):
+    """Os cards mostravam 20 (tamanho da página) em lojas com mais de 100 clientes."""
+    url = "/api/v1/clientes"
+    antes = client.get(f"{url}/stats", headers=header_with_token).json()
+
+    ids = []
+    for i in range(22):
+        payload = {
+            **valid_pf_payload,
+            "cpf": f"{70000000000 + i}",
+            "rg": f"{7000000 + i}",
+            "email": f"stats{i}@startbig.com.br",
+        }
+        resposta = client.post(f"{url}/cliente_pf", json=payload, headers=header_with_token)
+        assert resposta.status_code == status.HTTP_201_CREATED, resposta.text
+        ids.append(resposta.json()["id"])
+    resposta = client.post(f"{url}/cliente_pj", json=valid_pj_payload, headers=header_with_token)
+    assert resposta.status_code == status.HTTP_201_CREATED, resposta.text
+    client.put(f"{url}/toggle_ativo/{ids[0]}", headers=header_with_token)
+
+    resposta = client.get(f"{url}/stats", headers=header_with_token)
+
+    assert resposta.status_code == status.HTTP_200_OK
+    assert resposta.json() == {
+        "total": antes["total"] + 23,
+        "ativos": antes["ativos"] + 22,
+        "pf": antes["pf"] + 22,
+        "pj": antes["pj"] + 1,
+    }
+
+
+def test_filtro_e_ordem_valem_para_o_cadastro_inteiro(
+    client: TestClient, header_with_token, valid_pf_payload, valid_pj_payload
+):
+    """Filtro e ordem alfabética eram aplicados só nos 20 da página."""
+    url = "/api/v1/clientes"
+
+    def listar(**params):
+        resposta = client.get(f"{url}/", params=params, headers=header_with_token)
+        assert resposta.status_code == status.HTTP_200_OK, resposta.text
+        return resposta.json()
+
+    # PJ é o mais ANTIGO: na ordem por recentes ele cai fora da primeira página.
+    pj = client.post(
+        f"{url}/cliente_pj",
+        json={**valid_pj_payload, "nome_fantasia": "Ábaco"},
+        headers=header_with_token,
+    ).json()
+    ids = []
+    for i, nome in enumerate(["Zeca Teste", "abel Teste", "Bruno Teste", "Átila Teste"]):
+        resposta = client.post(f"{url}/cliente_pf", headers=header_with_token, json={
+            **valid_pf_payload, "nome": nome, "cpf": f"{71000000000 + i}",
+            "rg": f"{7100000 + i}", "email": f"ordem{i}@startbig.com.br",
+        })
+        assert resposta.status_code == status.HTTP_201_CREATED, resposta.text
+        ids.append(resposta.json()["id"])
+
+    assert listar(tipo="PJ", limit=1)["items"][0]["id"] == pj["id"]
+    assert all(c["tipo"] == "PF" for c in listar(tipo="PF", limit=100)["items"])
+
+    # Sem acento nem caixa, e atravessando páginas.
+    paginas = [listar(ordenar="nome", buscar="Teste", limit=2, page=p)["items"] for p in (1, 2)]
+    assert [c["nome"] for p in paginas for c in p] == [
+        "abel Teste", "Átila Teste", "Bruno Teste", "Zeca Teste"
+    ]
+    assert listar(ordenar="nome", limit=1)["items"][0]["id"] == pj["id"]
+
+    # O padrão continua "mais recentes primeiro" (a busca da OS depende disso).
+    assert listar(limit=1)["items"][0]["id"] == ids[-1]
+
+    client.put(f"{url}/toggle_ativo/{ids[0]}", headers=header_with_token)
+    inativos = listar(only_inactive=True, limit=100)["items"]
+    assert ids[0] in [c["id"] for c in inativos]
+    assert not any(c["ativo"] for c in inativos)

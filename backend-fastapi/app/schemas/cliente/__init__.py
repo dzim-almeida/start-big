@@ -8,6 +8,7 @@
 #   pessoa_juridica.py  - ClientePJ*
 #   pf_ou_pj.py         - ClienteCreate/Read/SimpleRead/Update (PF ou PJ pelo `tipo`)
 #   historico.py        - EquipamentoHistoricoRead
+#   estatisticas.py     - ClienteStats
 #
 # Este __init__ reexporta tudo: `from app.schemas.cliente import ...`
 # continua funcionando como antes.
@@ -42,6 +43,10 @@ from app.schemas.cliente.historico import (
     EquipamentoHistoricoRead,
 )
 
+from app.schemas.cliente.estatisticas import (
+    ClienteStats,
+)
+
 __all__ = [
     "ClienteBase",
     "ClientePFCreate",
@@ -57,4 +62,5 @@ __all__ = [
     "ClienteSimpleRead",
     "ClienteUpdate",
     "EquipamentoHistoricoRead",
+    "ClienteStats",
 ]

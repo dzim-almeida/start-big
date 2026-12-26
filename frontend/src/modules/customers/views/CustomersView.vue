@@ -81,7 +81,7 @@ function handleToggleStatus(customer: Cliente) {
         :key="item.key"
         :icon="item.icon"
         :label="item.label"
-        :value="String(stats[item.key])"
+        :value="String(stats?.[item.key] ?? '—')"
       />
     </div>
 

@@ -5,16 +5,17 @@
 
 from fastapi import APIRouter, Depends, status, Query, Path
 from sqlalchemy.orm import Session
-from typing import Optional, Sequence
+from typing import Literal, Optional, Sequence
 
 from app.schemas.cliente import (
     ClienteRead, ClienteSimpleRead, ClienteUpdate,
     ClientePFCreate, ClientePFRead,
     ClientePJCreate, ClientePJRead,
-    EquipamentoHistoricoRead,
+    EquipamentoHistoricoRead, ClienteStats,
 )
 
 from app.schemas.comum.paginacao import ClientePaginationRead
+from app.core.enum import ClientType
 from app.core.depends import _handle_db_transaction, check_permission
 from app.db.session import get_db
 from app.services import cliente as cliente_service
@@ -88,6 +89,22 @@ def create_new_cliente_pj(
 # ROTAS DE LEITURA (GET)
 # ===========================================================================
 
+# Precisa vir antes de "/{cliente_id}", senão "stats" é lido como ID.
+@router.get(
+    "/stats",
+    response_model=ClienteStats,
+    status_code=status.HTTP_200_OK,
+    summary="Contadores de Clientes",
+    description="Retorna total, ativos, PF e PJ do cadastro inteiro (sem paginação)."
+)
+def get_cliente_stats(
+    user_token: dict = Depends(check_permission(required_permission="cliente")),
+    *,
+    db: Session = Depends(get_db)
+):
+    return _handle_db_transaction(db, cliente_service.get_cliente_stats)
+
+
 @router.get(
     "/",
     response_model=ClientePaginationRead,  # ← Corrigido: usa o schema de paginação
@@ -106,11 +123,26 @@ def get_client_by_search(
         False,
         description="True retorna só ativos. False retorna todos (ativos e inativos)."
     ),
+    only_inactive: bool = Query(
+        False,
+        description="True retorna só os desativados (tem precedência sobre only_active)."
+    ),
+    tipo: Optional[ClientType] = Query(None, description="Filtra por PF ou PJ."),
+    ordenar: Literal["recentes", "nome"] = Query(
+        "recentes",
+        description="'recentes' (padrão, usado pela OS) ou 'nome' (ordem alfabética)."
+    ),
     page: int = Query(1, ge=1, description="Página atual."),
     limit: int = Query(20, ge=1, le=100, description="Itens por página."),
     db: Session = Depends(get_db)
 ):
-    filters = {"search": buscar, "only_active": only_active}
+    filters = {
+        "search": buscar,
+        "only_active": only_active,
+        "only_inactive": only_inactive,
+        "tipo": tipo,
+        "ordenar": ordenar,
+    }
     return _handle_db_transaction(
         db,
         cliente_service.get_cliente_by_search,

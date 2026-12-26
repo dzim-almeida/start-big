@@ -10,6 +10,7 @@ from typing import Sequence, Callable, Optional
 
 from app.core.busca import filtro_busca
 from app.db.models.cliente import Cliente as ClienteModel, ClientePF, ClientePJ
+from app.db.models.cliente import ClientType
 
 
 def _campos_busca(poly) -> tuple:
@@ -117,8 +118,13 @@ def get_cliente_by_search(
     poly = with_polymorphic(ClienteModel, [ClientePF, ClientePJ])
     query = select(poly)
 
-    if filters.get("only_active", True):
+    if filters.get("only_inactive"):
+        query = query.where(poly.ativo == False)
+    elif filters.get("only_active", True):
         query = query.where(poly.ativo == True)
+
+    if filters.get("tipo"):
+        query = query.where(poly.tipo == filters["tipo"])
 
     search = filters.get("search")
     filtro = filtro_busca(search, _campos_busca(poly))
@@ -128,7 +134,18 @@ def get_cliente_by_search(
     count_stmt = select(func.count()).select_from(query.subquery())
     total = db.scalar(count_stmt) or 0
 
-    stmt = query.order_by(poly.id.desc()).offset(skip).limit(limit)
+    ordem = [poly.id.desc()]
+    if filters.get("ordenar") == "nome":
+        # Mesmo nome que a tela mostra; o id desempata para a paginação não
+        # repetir nem pular homônimos.
+        nome = func.coalesce(
+            poly.ClientePF.nome,
+            func.nullif(poly.ClientePJ.nome_fantasia, ""),
+            poly.ClientePJ.razao_social,
+        )
+        ordem.insert(0, func.normalizar_busca(nome))
+
+    stmt = query.order_by(*ordem).offset(skip).limit(limit)
     clientes = db.scalars(stmt).all()
 
     return clientes, total
@@ -143,3 +160,18 @@ def get_cliente_simple_by_search(db: Session, search: Optional[str]) -> Sequence
         return db.scalars(select(customers).where(and_(filtro, customers.ativo == True))).all()
 
     return db.scalars(select(customers).where(customers.ativo == True)).all()
+
+
+def get_cliente_stats(db: Session) -> dict:
+    """Conta os clientes do banco inteiro (não da página) por status e tipo."""
+    linhas = db.execute(
+        select(ClienteModel.tipo, ClienteModel.ativo, func.count(ClienteModel.id))
+        .group_by(ClienteModel.tipo, ClienteModel.ativo)
+    ).all()
+
+    return {
+        "total": sum(qtd for _, _, qtd in linhas),
+        "ativos": sum(qtd for _, ativo, qtd in linhas if ativo),
+        "pf": sum(qtd for tipo, _, qtd in linhas if tipo == ClientType.PF),
+        "pj": sum(qtd for tipo, _, qtd in linhas if tipo == ClientType.PJ),
+    }

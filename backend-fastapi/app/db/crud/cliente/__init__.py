@@ -22,6 +22,7 @@ from app.db.crud.cliente.consultas import (
     get_cliente_by_ie,
     get_cliente_by_search,
     get_cliente_simple_by_search,
+    get_cliente_stats,
 )
 
 from app.db.crud.cliente.escrita import (
@@ -45,6 +46,7 @@ __all__ = [
     "get_cliente_by_ie",
     "get_cliente_by_search",
     "get_cliente_simple_by_search",
+    "get_cliente_stats",
     "create_cliente",
     "update_cliente",
     "deactivate_cliente",

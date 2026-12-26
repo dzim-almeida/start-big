@@ -2,7 +2,7 @@ import { ref, watch, computed } from 'vue';
 import { refDebounced } from '@vueuse/core';
 import { useQuery } from '@tanstack/vue-query';
 
-import { getAllCustomers } from '../../services/customerGet.service';
+import { getAllCustomers, getCustomerStats } from '../../services/customerGet.service';
 
 import {
   CUSTOMER_QUERY_KEY,
@@ -14,28 +14,32 @@ export function useCustomerQueryAll() {
   const searchQuery = ref('');
   const debouncedSearch = refDebounced(searchQuery, 500);
   /**
-   * `true` traz só ativos; `false` traz TODOS (é o que a rota faz — não existe
-   * modo "só inativos"). Quem decide é o filtro da tela: para achar um cliente
-   * desativado é preciso pedir todos e estreitar depois.
+   * `true` traz só ativos; `false` pede só os DESATIVADOS (`only_inactive`).
+   * Quem decide é o filtro da tela.
    *
    * Ficou fixo em `true` por muito tempo, e nada na tela conseguia mexer nele —
    * era o que tornava o filtro "Desativado" impossível de dar resultado.
    */
   const onlyActive = ref<boolean>(true);
+  /** Filtro PF/PJ, aplicado pelo servidor no cadastro inteiro. */
+  const tipo = ref<'PF' | 'PJ' | undefined>(undefined);
   /** Página maior quando se está garimpando inativos — ver `useCustomers`. */
   const pageLimit = ref<number | undefined>(undefined);
   const currentPage = ref<number>(1);
 
-  watch([debouncedSearch, onlyActive, pageLimit], () => {
+  watch([debouncedSearch, onlyActive, tipo, pageLimit], () => {
     currentPage.value = 1;
   });
 
   const query = useQuery({
-    queryKey: [CUSTOMER_QUERY_KEY, debouncedSearch, onlyActive, pageLimit, currentPage],
+    queryKey: [CUSTOMER_QUERY_KEY, debouncedSearch, onlyActive, tipo, pageLimit, currentPage],
     queryFn: () =>
       getAllCustomers({
         search: debouncedSearch.value || undefined,
         only_active: onlyActive.value,
+        only_inactive: !onlyActive.value,
+        tipo: tipo.value,
+        ordenar: 'nome',
         page: currentPage.value,
         limit: pageLimit.value,
       }),
@@ -54,6 +58,7 @@ export function useCustomerQueryAll() {
   return {
     searchQuery,
     onlyActive,
+    tipo,
     pageLimit,
     customers,
     totalPages,
@@ -65,4 +70,17 @@ export function useCustomerQueryAll() {
     refetch: query.refetch,
     setPage,
   };
+}
+
+/**
+ * Contadores dos cards. A chave começa com CUSTOMER_QUERY_KEY de propósito:
+ * cadastrar, editar ou desativar já invalida esse prefixo e atualiza os cards.
+ */
+export function useCustomerStatsQuery() {
+  return useQuery({
+    queryKey: [CUSTOMER_QUERY_KEY, 'stats'],
+    queryFn: getCustomerStats,
+    staleTime: CUSTOMER_QUERY_STALE_TIME,
+    refetchInterval: REFETCH_CADASTROS,
+  });
 }
