@@ -444,7 +444,7 @@ def test_configuracao_nasce_no_comportamento_da_fase_1(client, loja):
     assert r.status_code == 200, r.text
     assert r.json() == {
         "regime_tributacao_iss": None, "nfse_reter_iss_pj": False, "nfse_uma_nota_por_codigo": False,
-        "nfse_ibs_cbs_cst": None, "nfse_ibs_cbs_cclass": None,
+        "nfse_ibs_cbs_cst": None, "nfse_ibs_cbs_cclass": None, "nfse_ibs_cbs_cind_op": None,
         # M2: sem padrão fiscal, o cadastro do serviço fica como sempre foi.
         "nfse_padrao_codigo_nacional": None, "nfse_padrao_nbs": None, "nfse_padrao_aliquota_iss": None,
     }
@@ -459,6 +459,48 @@ def test_ibs_cbs_padrao_entra_quando_o_servico_nao_tem(client, loja, servico, db
 
     dps = plataforma.enviados[0][1]
     assert (dps["ibs_cbs_situacao_tributaria"], dps["ibs_cbs_classificacao_tributaria"]) == ("000", "000001")
+
+
+def _emitir_com_ibs_cbs(client, loja, servico, db_session, plataforma, **config) -> dict:
+    r = client.put(f"{NFSE}/configuracao", json=config, headers=loja)
+    assert r.status_code == 200, r.text
+    numero = _criar_os(client, loja, db_session, [_item_servico(servico)])
+    client.post(f"{NFSE}/os/{numero}/emitir", headers=loja)
+    return plataforma.enviados[0][1]
+
+
+def test_cind_op_vai_com_cst_000(client, loja, servico, db_session, plataforma):
+    dps = _emitir_com_ibs_cbs(
+        client, loja, servico, db_session, plataforma,
+        nfse_ibs_cbs_cst="000", nfse_ibs_cbs_cclass="000001", nfse_ibs_cbs_cind_op="050102",
+    )
+    assert dps["codigo_indicador_operacao"] == "050102"
+    assert client.get(f"{NFSE}/configuracao", headers=loja).json()["nfse_ibs_cbs_cind_op"] == "050102"
+
+
+def test_cst_000_sem_cind_op_usa_050101(client, loja, servico, db_session, plataforma):
+    """Sem ele a Sefin recusa com E0860, também para o MEI."""
+    dps = _emitir_com_ibs_cbs(
+        client, loja, servico, db_session, plataforma,
+        nfse_ibs_cbs_cst="000", nfse_ibs_cbs_cclass="000001",
+    )
+    assert dps["codigo_indicador_operacao"] == "050101"
+
+
+@pytest.mark.parametrize("config", [
+    {},                                                               # sem IBS/CBS
+    {"nfse_ibs_cbs_cst": "200", "nfse_ibs_cbs_cclass": "200001"},     # outro CST: E0859
+])
+def test_cind_op_so_vai_com_cst_000(client, loja, servico, db_session, plataforma, config):
+    dps = _emitir_com_ibs_cbs(
+        client, loja, servico, db_session, plataforma, nfse_ibs_cbs_cind_op="050101", **config,
+    )
+    assert "codigo_indicador_operacao" not in dps
+
+
+def test_cind_op_invalido_e_recusado(client, loja):
+    r = client.put(f"{NFSE}/configuracao", json={"nfse_ibs_cbs_cind_op": "0501"}, headers=loja)
+    assert r.status_code == 422
 
 
 def test_retencao_so_para_tomador_pj_com_a_opcao(client, loja, servico, db_session, plataforma):

@@ -205,6 +205,11 @@ class EmpresaFiscalSettings(Base):
         String(6), nullable=True,
         doc="cClassTrib IBS/CBS padrão para o serviço que não tem o seu.",
     )
+    nfse_ibs_cbs_cind_op: Mapped[Optional[str]] = mapped_column(
+        String(6), nullable=True,
+        doc="cIndOp padrão (indicador da operação, 6 dígitos). Obrigatório com CST 000 "
+            "(E0860 da Sefin, também para MEI). 050101 = no estabelecimento; 050102 = em outro local.",
+    )
     # Padrão fiscal da loja para serviços NOVOS (M2 de docs/nfse-melhorias-
     # plano.md): o cadastro já nasce com eles. Não vale para a emissão --
     # serviço sem código continua pendência; o padrão só poupa digitação.

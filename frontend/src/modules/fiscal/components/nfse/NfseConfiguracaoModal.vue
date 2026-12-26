@@ -49,6 +49,7 @@ const form = ref<NfseConfiguracao>({
   nfse_uma_nota_por_codigo: false,
   nfse_ibs_cbs_cst: null,
   nfse_ibs_cbs_cclass: null,
+  nfse_ibs_cbs_cind_op: null,
   nfse_padrao_codigo_nacional: null,
   nfse_padrao_nbs: null,
   nfse_padrao_aliquota_iss: null,
@@ -76,6 +77,7 @@ const salvar = useMutation({
     ...form.value,
     nfse_ibs_cbs_cst: form.value.nfse_ibs_cbs_cst || null,
     nfse_ibs_cbs_cclass: form.value.nfse_ibs_cbs_cclass || null,
+    nfse_ibs_cbs_cind_op: form.value.nfse_ibs_cbs_cind_op || null,
     nfse_padrao_codigo_nacional: padraoCodigo.value || null,
     nfse_padrao_nbs: padraoNbs.value || null,
     nfse_padrao_aliquota_iss: padraoIss.value
@@ -132,7 +134,12 @@ const salvar = useMutation({
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <BaseInput v-model="form.nfse_ibs_cbs_cst" label="CST IBS/CBS" placeholder="Ex: 000" inputmode="numeric" />
           <BaseInput v-model="form.nfse_ibs_cbs_cclass" label="Classificação tributária" placeholder="Ex: 000001" inputmode="numeric" />
+          <BaseInput v-model="form.nfse_ibs_cbs_cind_op" label="Indicador da operação (cIndOp)" placeholder="Ex: 050101" inputmode="numeric" />
         </div>
+        <p class="text-xs text-zinc-500 mt-2">
+          Indicador da operação: <strong>050101</strong> = serviço feito no seu estabelecimento;
+          <strong>050102</strong> = em outro local. Obrigatório com CST 000 (vazio, a nota sai com 050101).
+        </p>
       </div>
 
       <div class="pt-4 border-t border-zinc-200">

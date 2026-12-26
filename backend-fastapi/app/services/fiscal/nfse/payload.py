@@ -20,6 +20,8 @@ DECISÕES QUE ESTE ARQUIVO CODIFICA (plano, §4):
   completa quando o município aderiu). Regime normal manda a do serviço.
 - IBS/CBS: só quando o serviço tem CST e classificação no cadastro. O que o
   Sistema Nacional exige em 2026 para cada regime se confirma na F0.
+- cIndOp: vai com CST 000, o da configuração ou 050101
+  (docs/nfse-cindop-plano.md).
 """
 
 from datetime import datetime
@@ -39,6 +41,9 @@ from app.services.fiscal.payload.comum import _centavos_para_reais, _so_digitos,
 # não são regime especial no Sistema Nacional — o Simples já vai em
 # `codigo_opcao_simples_nacional`.
 REGIME_ESPECIAL_ABRASF_PARA_NACIONAL = {1: "3", 2: "2", 3: "6", 4: "1", 5: "0", 6: "0"}
+
+# cIndOp quando a configuração está vazia: serviço feito no estabelecimento.
+CIND_OP_NO_ESTABELECIMENTO = "050101"
 
 
 def servicos_da_os(os_obj) -> list:
@@ -180,6 +185,12 @@ def _dps_comum(
     if cst and cclass:
         dps["ibs_cbs_situacao_tributaria"] = cst
         dps["ibs_cbs_classificacao_tributaria"] = cclass
+        # cIndOp: obrigatório com CST 000, também para MEI (E0860 da Sefin, 26/12/2026).
+        # Nos outros CST não foi conferido; mandar onde a Sefin não espera dá E0859.
+        if cst == "000":
+            dps["codigo_indicador_operacao"] = (
+                getattr(fiscal_settings, "nfse_ibs_cbs_cind_op", None) or CIND_OP_NO_ESTABELECIMENTO
+            )
 
     dps = expurgar_nulos(dps)
     extensao = extensao_municipal(rota, fiscal_servico)

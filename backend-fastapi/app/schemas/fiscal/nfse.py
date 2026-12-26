@@ -22,6 +22,7 @@ class NfseConfiguracao(BaseModel):
     )
     nfse_ibs_cbs_cst: Optional[str] = Field(None, description="CST IBS/CBS padrão (3 dígitos).")
     nfse_ibs_cbs_cclass: Optional[str] = Field(None, description="cClassTrib IBS/CBS padrão (6 dígitos).")
+    nfse_ibs_cbs_cind_op: Optional[str] = Field(None, description="cIndOp padrão (6 dígitos, ex.: 050101).")
     # Padrão para serviços novos (M2): só preenche o cadastro, não a nota.
     nfse_padrao_codigo_nacional: Optional[str] = Field(None, description="Código nacional (6 dígitos).")
     nfse_padrao_nbs: Optional[str] = Field(None, description="NBS (9 dígitos).")
@@ -58,6 +59,16 @@ class NfseConfiguracao(BaseModel):
         d = re.sub(r"\D", "", str(v))
         if len(d) != 6:
             raise ValueError("cClassTrib deve ter 6 dígitos")
+        return d
+
+    @field_validator("nfse_ibs_cbs_cind_op", mode="before")
+    @classmethod
+    def _cind_op(cls, v):
+        if v in (None, ""):
+            return None
+        d = re.sub(r"\D", "", str(v))
+        if len(d) != 6:
+            raise ValueError("cIndOp deve ter 6 dígitos")
         return d
 
 
